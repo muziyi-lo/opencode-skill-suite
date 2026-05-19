@@ -1,7 +1,8 @@
 ---
 name: skill-tdd-creator
 slug: skill-tdd-creator
-version: 1.1.0
+version: 1.1.0-beta
+status: beta
 author: opencode-community
 homepage: https://opencode.ai/skills/skill-tdd-creator
 description: 通过红-绿-重构循环和自动化验证，以TDD方式创建、测试和迭代SKILL.md技能定义。

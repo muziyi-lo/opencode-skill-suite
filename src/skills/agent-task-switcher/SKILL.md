@@ -1,7 +1,8 @@
 ---
 name: agent-task-switcher
 slug: agent-task-switcher
-version: 2.0.0
+version: 2.0.0-beta
+status: beta
 description: Dynamically discover available agent types from system context, analyze user tasks, and recommend the optimal agent by capability matching.
 ---
 
