@@ -1,16 +1,17 @@
 # OpenCode Skill Suite
 
-版本：1.1.0
+版本：1.2.0
 描述：OpenCode 技能生命周期管理工具链——覆盖创建、打包、安装、测试、运行五个环节。
 
 ## 组成
 
-### Skills（8）
+### Skills（9）
 
 | 技能 | 版本 | 用途 |
 |------|------|------|
 | [agent-task-switcher](src/skills/agent-task-switcher/SKILL.md) | 2.0.0 | 动态发现 agent 类型并推荐最适匹配 |
 | [logging](src/skills/logging/SKILL.md) | 1.1.0 | 统一跨项目日志策略 |
+| [opencode-command-manager](src/skills/opencode-command-manager/SKILL.md) | 1.4.0 | 创建、审查和优化自定义命令，支持脚本包装 |
 | [opencode-creator](src/skills/opencode-creator/SKILL.md) | 1.2.0 | 创建高质量 skill 和 agent |
 | [opencode-skill-installer](src/skills/opencode-skill-installer/SKILL.md) | 1.5.0 | 从 zip 安装/卸载技能，自动处理配套 agent |
 | [opencode-skill-packager](src/skills/opencode-skill-packager/SKILL.md) | 1.1.0 | 将 skill 目录打包为 zip 发布包 |
@@ -67,5 +68,6 @@ pwsh opencode-skill-suite/scripts/deploy-to-runtime.ps1
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| 1.2.0 | 2026-05-13 | opencode-command-manager 升级至 1.4.0，新增优化模式 + 脚本包装 |
 | 1.1.0 | 2026-05-13 | 新增 project-manager skill，8 skills + 1 agent |
 | 1.0.0 | 2026-05-13 | 初始发布，7 skills + 1 agent |

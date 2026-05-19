@@ -32,3 +32,14 @@ description: Dynamically discover available agent types from system context, ana
 ---
 
 详细决策框架和示例见 `references/matching-framework.md`。
+
+## 常见陷阱
+
+| 陷阱 | 原因 | 解决 |
+|------|------|------|
+| agent 描述太泛 | 匹配结果不精确 | 要求 description 用行为动词+领域+产出 |
+| 依赖硬编码列表 | 环境变化后匹配失效 | 必须动态扫描，不硬编码 |
+
+## 反馈
+
+在项目仓库提交 Issue 或 PR。

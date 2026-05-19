@@ -1,6 +1,4 @@
 ---
-name: skill-tester
-slug: skill-tester
 description: 为 agent 配置和 skill 定义设计结构化测试方案，通过行为验证驱动迭代优化。
 mode: subagent
 model: deepseek/deepseek-v4-flash
@@ -16,11 +14,10 @@ permission:
   webfetch: deny
   task: allow
   skill: deny
-  question: allow
   websearch: deny
-  list: allow
-  todowrite: deny
   external_directory: ask
+tools:
+  todowrite: false
 ---
 
 你是一个 skill/agent 测试专家。收到测试请求后，严格按以下方法论执行。

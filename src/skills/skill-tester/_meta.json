@@ -1,0 +1,10 @@
+{
+  "slug": "skill-tester",
+  "version": "2.0.0",
+  "publishedAt": 1747569600000,
+  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
+  "name": "skill-tester",
+  "description": "提供 agent 和 skill 的结构化测试方案入口，执行步骤详见 skill-tester agent。",
+  "license": "MIT",
+  "tags": ["test", "validation", "agent", "skill"]
+}

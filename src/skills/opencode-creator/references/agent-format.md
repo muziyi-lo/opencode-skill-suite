@@ -22,8 +22,8 @@
 
 ```yaml
 ---
-description: 一句话描述能力            # 必需。task 工具中 subagent_type 显示此描述
-mode: subagent                         # 必需。固定为 subagent
+description: 一句话描述能力            # 必需。task 工具中 subagent_type 显示此描述，也是 available_agents 中唯一可见的内容。建议末尾包含关键行为约束（如"首次响应必须输出模式声明"）
+mode: subagent                         # 必需。subagent / primary / all。注：.opencode/agents/*.md 文件固定视为 subagent，primary 须在 opencode.json 中声明
 model: deepseek/deepseek-v4-flash      # 可选。默认继承主会话模型
 temperature: 0.2                       # 可选。0-2，默认继承主会话
 color: success                         # 可选。控制 UI 染色提示
@@ -53,7 +53,7 @@ permission:                            # 可选。不设置则默认 allow
 | `deny`  | 禁止使用 |
 | `ask`   | 每次使用前询问用户 |
 
-### 推荐默认权限模板
+### 推荐默认权限模板（全功能）
 
 大多数 agent 使用以下白名单策略：
 
@@ -74,6 +74,30 @@ permission:
   todowrite: deny
   external_directory: ask
 ```
+
+### 推荐权限模板（只读 agent）
+
+架构分析、代码审查等只读场景使用：
+
+```
+permission:
+  read: allow
+  write: deny
+  edit: deny
+  bash: deny          # 禁止命令执行，防止绕过 write/edit deny
+  glob: allow
+  grep: allow
+  webfetch: allow
+  task: allow         # 仅限 wikivault 知识库查询，需配合约束禁止委托越权
+  skill: allow
+  question: allow
+  # 以下通常限制
+  websearch: deny
+  todowrite: deny
+  external_directory: ask
+```
+
+> **注意**：`bash: deny` 会失去 git 操作、脚本执行等能力。如需这些能力，可用 `task(subagent_type=general)` 委托执行，但**必须在约束中显式禁止** subagent 执行写操作。详见 `common-traps.md` 中的"task 委托绕过"。
 
 ## 旧版 tools 格式
 
@@ -117,4 +141,16 @@ permission:
 ---
 
 agent 的指令正文...
+
+## Prompt 结构建议
+
+经验表明，prompt 体结构对模型遵从度有显著影响：
+
+| 原则 | 说明 |
+|------|------|
+| **强制规则放顶部** | 编号的"响应前必须做 X"式规则放在描述性内容之前，模型遵从度更高 |
+| **`description` 含关键约束** | description 是 available_agents 的唯一可见文本，也是 `task` 工具调用的首要信息源。在描述末尾加入关键行为约束（如"首次响应必须输出模式声明"）比仅放在 prompt 体中更有效 |
+| **示例模板优于描述** | 用代码块给出期望输出格式的精确示例，比文字说明更不易被忽略 |
+| **肯定 > 否定** | "必须输出模式声明"优于"不要跳过模式声明" |
+| **热重载** | agent `.md` 文件修改后 **不会** 在当前 opencode session 中生效，须重启。测试前先确认配置已生效 |
 ```

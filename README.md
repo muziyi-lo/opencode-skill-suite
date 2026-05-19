@@ -4,12 +4,13 @@ OpenCode 技能生命周期管理工具链，覆盖 **创建 → 打包 → 安�
 
 ## 组成
 
-**8 Skills + 1 Agent**
+**9 Skills + 1 Agent**
 
 | 组件 | 版本 | 用途 |
 |------|------|------|
 | agent-task-switcher | 2.0.0 | 动态发现 agent 并推荐最适匹配 |
 | logging | 1.1.0 | 统一跨项目日志策略 |
+| opencode-command-manager | 1.4.0 | 创建、审查和优化自定义命令，支持脚本包装 |
 | opencode-creator | 1.2.0 | 创建 skill 和 agent |
 | opencode-skill-installer | 1.5.0 | 从 zip 安装/卸载技能，自动处理配套 agent |
 | opencode-skill-packager | 1.1.0 | 将 skill 目录打包为 zip 发布包 |
@@ -35,12 +36,10 @@ opencode-creator ──→ skill-tdd-creator ──→ opencode-skill-packager
 
 ## 快速开始
 
-```powershell
-# 1. 部署到当前项目
-pwsh scripts/deploy-to-runtime.ps1
+在 SKILLs 项目根目录执行：
 
-# 2. 查看已安装的 skills
-Get-ChildItem .opencode/skills -Directory | Select-Object -ExpandProperty Name
+```powershell
+pwsh opencode-skill-suite/scripts/deploy-to-runtime.ps1
 ```
 
 详见 [SETUP.md](SETUP.md)。

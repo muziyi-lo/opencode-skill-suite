@@ -57,7 +57,7 @@
 ```
 输入: "给 utils.py 中的 parse_config 函数写 pytest 测试"
 特征: 动词=测试 领域=Python/pytest 复杂度=测试优先
-推荐代理: tdd-executor — 强制红-绿-重构循环，保证覆盖率 ≥80%
+推荐代理: py-tdd-agent — 强制红-绿-重构循环，保证覆盖率 ≥80%
 ```
 
 ### 示例 4：多步骤开发任务

@@ -6,5 +6,5 @@ def get_setting(key):
     config = load_config()
     return config[key]
 
-result = get_setting("theme")
+reslt = get_setting("theme")
 print(f"Theme: {result}")

@@ -38,3 +38,15 @@ description: 扫描、列出和管理多项目工作空间中的文件夹，支�
 | 项目扫描规则 | `references/scanning.md` |
 | 上下文切换指南 | `references/context-switching.md` |
 | 批量操作模板 | `templates/batch-operations.md` |
+
+## 常见陷阱
+
+| 陷阱 | 原因 | 解决 |
+|------|------|------|
+| 跨项目混合操作 | 修改了错误的项目 | 用 `workdir` 参数隔离 |
+| 未读 AGENTS.md 直接操作 | 错过自定义命令和约束 | 规则 3：先读 AGENTS.md |
+| 批量操作未确认 | 误修改大量文件 | 规则 5：先列影响范围再确认 |
+
+## 反馈
+
+在项目仓库提交 Issue 或 PR。

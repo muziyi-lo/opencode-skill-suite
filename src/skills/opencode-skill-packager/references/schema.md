@@ -1,28 +1,20 @@
 # _meta.json 字段说明
 
-## 格式
-
-```json
-{
-  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
-  "slug": "skill-name",
-  "version": "1.0.0",
-  "publishedAt": 1773108175408
-}
-```
-
 ## 字段
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `ownerId` | string | 是 | 发布者标识，使用 `kn7a4249ckhw6m3gfq7hspvk9s82jsbp` |
-| `slug` | string | 是 | 技能唯一标识，全部小写连字符，与 SKILL.md frontmatter 一致 |
-| `version` | string | 是 | 语义化版本号，与 SKILL.md frontmatter 一致 |
-| `publishedAt` | number | 是 | Unix 毫秒时间戳，`[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()` |
+| `ownerId` | string | 是 | 发布者标识 `kn7a4249ckhw6m3gfq7hspvk9s82jsbp` |
+| `slug` | string | 是 | 与 SKILL.md frontmatter slug 一致 |
+| `version` | string | 是 | 与 SKILL.md frontmatter version 一致 |
+| `publishedAt` | number | 是 | Unix 毫秒时间戳 |
+| `name` | string | 否 | 英文名称 |
+| `displayName` | string | 否 | 展示名称（中文等本地化名） |
+| `description` | string | 否 | 简短描述 |
+| `license` | string | 否 | MIT、Apache-2.0 等 |
+| `tags` | string[] | 否 | 分类标签 |
 
-## 与 SKILL.md frontmatter 的对应关系
+## 行为规则
 
-| _meta.json | SKILL.md | 说明 |
-|------------|----------|------|
-| `slug` | `slug` | 必须完全一致 |
-| `version` | `version` | 必须完全一致 |
+- SKILL.md 的 `slug` / `version` 是唯一真实来源，`_meta.json` 以此为准
+- 已有 `_meta.json` 的扩展字段（name/displayName 等）**保留不变**，仅更新 slug/version/publishedAt

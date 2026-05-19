@@ -10,7 +10,7 @@
 skill/
 ├── SKILL.md           # 指令 + 记忆参考
 ├── setup.md           # 集成流程
-├── memory-template.md # 记忆结构
+├── references/memory-template.md # 记忆结构
 └── [domain].md        # 领域详情
 ```
 
@@ -46,7 +46,7 @@ skill/
 skill/
 ├── SKILL.md           # 概述 + 规则
 ├── setup.md           # 极简
-├── memory-template.md # 极简配置
+├── references/memory-template.md # 极简配置
 └── references/
     ├── [topic1].md
     └── [topic2].md
@@ -65,7 +65,7 @@ skill/
 skill/
 ├── SKILL.md           # 流程概述
 ├── setup.md           # 前置条件
-├── memory-template.md # 进度追踪
+├── references/memory-template.md # 进度追踪
 ├── phases/
 │   ├── phase1.md
 │   └── phase2.md
@@ -91,12 +91,11 @@ skill/
 
 ### 不好的描述（应避免）
 
-| ❌ 不好 | 原因 |
-|--------|-----|
+| 不好的描述 | 原因 |
+|------------|------|
 | "当你需要处理PDF时使用" | 以"当……时使用"开头 |
 | "PDF辅助工具。触发条件：pdf、文档、合并" | 多句话，关键词列表 |
 | "一份全面的Docker指南——涵盖容器、镜像等内容" | 使用了破折号，含糊的"等" |
-| "Git相关内容的辅助工具" | 过于模糊，"相关内容" |
 
 ### 公式
 
@@ -106,33 +105,6 @@ skill/
 
 15-25个词。一句话。不要使用破折号（—）。不要写"当……时使用"。
 
-## 前置元数据清单
-
-```yaml
----
-name: 清晰名称           # 它是什么
-slug: 清晰名称           # 小写，连字符
-version: 1.0.0             # 语义化版本
-description: 一句话。       # 行为动词。15-25个词。
----
-```
-
-## 质量检查清单
-
-发布前检查：
-- [ ] SKILL.md 是否在80行以内？
-- [ ] 描述是否为一句话，15-25个词？
-- [ ] 是否包含所有必需部分？
-- [ ] 文件之间是否存在冗余？
-- [ ] 核心规则是否可操作？
-- [ ] 陷阱是否为真实的失败模式？
-
-## 安全检查清单
-
-避免被标记为可疑：
-- [ ] 没有模糊词汇："悄悄地"、"秘密地"、"自动地"
-- [ ] 如果创建文件，添加 `## 数据存储` 部分
-- [ ] 如果使用API，添加 `## 外部端点` 表
-- [ ] 如果使用环境变量，在元数据的 requires 中声明
-- [ ] 没有"观察"、"监控"、"追踪"而不明确指明具体是什么
-- [ ] 对于文件操作，始终提及"先询问用户"
+Frontmatter 模板、质量检查清单和安全检查清单见专用文件：
+- `references/frontmatter-template.md`
+- `references/checklists.md`
