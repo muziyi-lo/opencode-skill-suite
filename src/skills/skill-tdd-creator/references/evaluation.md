@@ -23,12 +23,6 @@ All evaluation data files must normalize line endings before processing:
 content = raw_content.replace('\r\n', '\n')
 ```
 
-PowerShell equivalent:
-
-```powershell
-$content = $content -replace "`r`n", "`n"
-```
-
 ## 评估流程
 
 ```

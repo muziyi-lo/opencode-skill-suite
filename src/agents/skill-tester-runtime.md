@@ -24,7 +24,7 @@ tools:
 
 ## 前置条件
 
-- 测试脚本位于 `scripts/run-agent-test.ps1`（相对于项目根目录）
+- 测试脚本位于 `scripts/run-agent-test.py`（相对于项目根目录）
 - 测试用例位于 `.opencode/tests/` 目录
 - 脚本输出统一 JSON 格式：`{ exitCode, stdout, stderr, durationMs, timedOut, error }`
 - **配置热重载**：agent/skill `.md` 文件修改后不会在当前 session 生效，须先告知用户重启 opencode 再测，否则测的是旧版本
@@ -67,8 +67,8 @@ cases:
 
 对每个 case，用 bash 执行：
 
-```powershell
-& "scripts/run-agent-test.ps1" -Type <type> -Slug <target> -Input "<input>" [-TimeoutSeconds <n>]
+```bash
+python scripts/run-agent-test.py --type <type> --slug <target> --input "<input>" [--timeout <n>]
 ```
 
 ### 3. 结果判定
@@ -108,7 +108,7 @@ cases:
 
 ## Subagent 测试限制
 
-`run-agent-test.ps1` 的 `-Type agent` 使用 `opencode run --agent <slug>` 调用目标。此方式**仅支持 primary agent**。对于 subagent（`.opencode/agents/*.md` 默认均为 subagent）：
+`run-agent-test.py` 的 `--type agent` 使用 `opencode run --agent <slug>` 调用目标。此方式**仅支持 primary agent**。对于 subagent（`.opencode/agents/*.md` 默认均为 subagent）：
 
 | 行为 | 原因 |
 |------|------|
@@ -117,7 +117,7 @@ cases:
 
 ### 替代方案：task 委托测试
 
-对于 subagent，请父 agent 使用以下流程替代 `run-agent-test.ps1`：
+对于 subagent，请父 agent 使用以下流程替代 `run-agent-test.py`：
 
 ```
 1. 读取 .opencode/tests/agents/<slug>/cases.yaml

@@ -38,7 +38,7 @@ agent 和 skill 的 `.md` 文件修改后不会在当前 opencode session 中生
 
 ### 5. 子代理测试限制
 
-`run-agent-test.ps1` 仅支持通过 `opencode run --agent <slug>` 测试 primary agent。对于 subagent（`.opencode/agents/*.md` 默认均为 subagent）：
+`run-agent-test.py` 仅支持通过 `opencode run --agent <slug>` 测试 primary agent。对于 subagent（`.opencode/agents/*.md` 默认均为 subagent）：
 
 | 限制 | 原因 | 方案 |
 |------|------|------|
@@ -58,7 +58,7 @@ agent 和 skill 的 `.md` 文件修改后不会在当前 opencode session 中生
 | 跳过测试计划审批 | 测试方向偏离 | 必须等用户批准后再执行 |
 | 主会话直接测试 | 上下文被测试输出污染 | 始终用 task 委托子 agent |
 | 改 agent 不重启即测 | 配置不热重载 | 改后先重启再测试 |
-| 对 subagent 用 run-agent-test.ps1 | `--agent subagent` 会 fallback | subagent 须用 task 委托测试 |
+| 对 subagent 用 run-agent-test.py | `--agent subagent` 会 fallback | subagent 须用 task 委托测试 |
 
 ## 相关技能
 

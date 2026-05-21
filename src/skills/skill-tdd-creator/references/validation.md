@@ -7,13 +7,13 @@ RED/GREEN phase test procedures. Each test is an independent executable assertio
 ```
 tests/
 └── validate_skill/
-    ├── 01_file_exists.ps1
-    ├── 02_frontmatter_format.ps1
-    ├── 03_required_fields.ps1
-    ├── 04_sections_exist.ps1
-    ├── 05_description_quality.ps1
-    ├── 06_rule_count.ps1
-    └── 07_forbidden_patterns.ps1
+    ├── 01_file_exists.py
+    ├── 02_frontmatter_format.py
+    ├── 03_required_fields.py
+    ├── 04_sections_exist.py
+    ├── 05_description_quality.py
+    ├── 06_rule_count.py
+    └── 07_forbidden_patterns.py
 ```
 
 Inline execution under `.opencode/.tmp/tests/` when no test directory exists.
@@ -21,8 +21,8 @@ Inline execution under `.opencode/.tmp/tests/` when no test directory exists.
 ## Key Patterns
 
 Every test must:
-1. Read file with `-Raw` and normalize newlines: `$c = (Get-Content $path -Raw) -replace "\r\n", "\n"`
-2. Use `(?s)` single-line flag for multi-line regex
+1. Normalize line endings before processing: `content = raw.replace('\r\n', '\n')`
+2. Use `re.DOTALL` flag for multi-line regex matching
 3. Be self-contained (no dependency on other tests' parsed state)
 4. Use ASCII-only output for encoding-safe terminal display
 
@@ -30,118 +30,110 @@ Every test must:
 
 ### T1: File Exists
 
-```powershell
-$path = "<target>/SKILL.md"
-$pass = Test-Path $path
-$pass  # stdout: True/False
-# Assert: $pass -eq $true
+```python
+import os
+path = "<target>/SKILL.md"
+pass_ = os.path.isfile(path)
+print(pass_)  # stdout: True/False
+# Assert: pass_ is True
 ```
 
 ### T2: YAML Frontmatter Format
 
-```powershell
-$c = (Get-Content "<target>/SKILL.md" -Raw) -replace "\r\n", "\n"
-$pass = $c -match '(?s)^---\n.*?\n---'
-$pass
-# Assert: $pass -eq $true
+```python
+import re
+with open("<target>/SKILL.md", encoding="utf-8") as f:
+    c = f.read().replace('\r\n', '\n')
+pass_ = bool(re.match(r'^---\n.*?\n---', c, re.DOTALL))
+print(pass_)
+# Assert: pass_ is True
 # Debug: check first line is '---' and third line ends '---'
 ```
 
 ### T3: Required Fields
 
-```powershell
-$c = (Get-Content "<target>/SKILL.md" -Raw) -replace "\r\n", "\n"
-if ($c -match '(?s)^---\n(.*?)\n---') {
-    $yaml = $Matches[1]
-} else { $yaml = ""; $false; return }
-$fields = @('name:', 'slug:', 'version:', 'description:')
-$missing = $fields | Where-Object { $yaml -notmatch "$_ " -and $yaml -notmatch "$_" }
-$pass = $missing.Count -eq 0
-if (-not $pass) { Write-Host "Missing: $($missing -join ', ')" }
-$pass
+```python
+import re, yaml
+with open("<target>/SKILL.md", encoding="utf-8") as f:
+    c = f.read().replace('\r\n', '\n')
+m = re.match(r'^---\n(.*?)\n---', c, re.DOTALL)
+if not m:
+    print(False)
+    raise SystemExit(0)
+data = yaml.safe_load(m.group(1))
+required = ['name', 'slug', 'version', 'description']
+missing = [k for k in required if k not in data]
+pass_ = len(missing) == 0
+if not pass_:
+    print(f"Missing: {', '.join(missing)}")
+print(pass_)
 ```
 
 ### T4: Required Sections
 
-```powershell
-$c = (Get-Content "<target>/SKILL.md" -Raw) -replace "\r\n", "\n"
-# Check Chinese section names (per spec). Fall back to English for compatibility.
-$checks = @('## 何时使用', '## 核心规则')
-$found = $checks | Where-Object { $c -match [regex]::Escape($_) }
-if ($found.Count -lt 2) {
-    # fallback: try English equivalents
-    $checks2 = @('## When to Use', '## Core Rules')
-    $found2 = $checks2 | Where-Object { $c -match [regex]::Escape($_) }
-    $pass = $found2.Count -ge 2
-} else { $pass = $true }
-if (-not $pass) { Write-Host "Missing required sections (checked Chinese + English)" }
-$pass
+```python
+with open("<target>/SKILL.md", encoding="utf-8") as f:
+    c = f.read().replace('\r\n', '\n')
+checks_cn = ['## \u4f55\u65f6\u4f7f\u7528', '## \u6838\u5fc3\u89c4\u5219']
+checks_en = ['## When to Use', '## Core Rules']
+found_cn = sum(1 for s in checks_cn if s in c)
+if found_cn >= 2:
+    pass_ = True
+else:
+    found_en = sum(1 for s in checks_en if s in c)
+    pass_ = found_en >= 2
+if not pass_:
+    print("Missing required sections (checked Chinese + English)")
+print(pass_)
 ```
 
 ### T5: Description Quality
 
-```powershell
-$c = (Get-Content "<target>/SKILL.md" -Raw) -replace "\r\n", "\n"
-if ($c -match '(?s)^---\n(.*?)\n---') {
-    $yaml = $Matches[1]
-} else { $false; return }
-$descLine = ($yaml -split "`n") | Where-Object { $_ -match '^description: ' }
-if (-not $descLine) { $false; return }
-$desc = $descLine -replace '^description: ', ''
-$wc = ($desc -split '\s+').Count
-$first = $desc.Trim() -split '\s+' | Select-Object -First 1
-# word count 15-25; must not start with trigger phrase
-$pass = $wc -ge 10 -and $wc -le 30
-Write-Host "Words: $wc | First: $first"
-$pass
+```python
+import re, yaml
+with open("<target>/SKILL.md", encoding="utf-8") as f:
+    c = f.read().replace('\r\n', '\n')
+m = re.match(r'^---\n(.*?)\n---', c, re.DOTALL)
+if not m:
+    print(False)
+    raise SystemExit(0)
+data = yaml.safe_load(m.group(1))
+desc = data.get('description', '')
+wc = len(desc.split())
+first = desc.split()[0] if desc else ''
+pass_ = 10 <= wc <= 30
+print(f"Words: {wc} | First: {first}")
+print(pass_)
 ```
 
 ### T6: Rule Count
 
-```powershell
-$c = (Get-Content "<target>/SKILL.md" -Raw) -replace "\r\n", "\n"
-$rc = ([regex]::Matches($c, '### \d+\.')).Count
-$pass = $rc -ge 3 -and $rc -le 7
-Write-Host "Rules: $rc"
-$pass
+```python
+import re
+with open("<target>/SKILL.md", encoding="utf-8") as f:
+    c = f.read().replace('\r\n', '\n')
+rc = len(re.findall(r'### \d+\.', c))
+pass_ = 3 <= rc <= 7
+print(f"Rules: {rc}")
+print(pass_)
 ```
 
 ### T7: Forbidden Patterns
 
-```powershell
-$c = (Get-Content "<target>/SKILL.md" -Raw) -replace "\r\n", "\n"
-$pat = @('quietly', 'secretly', 'automatically')
-$found = $pat | Where-Object { $c -match $_ }
-$pass = $found.Count -eq 0
-if (-not $pass) { Write-Host "Found: $($found -join ', ')" }
-$pass
+```python
+with open("<target>/SKILL.md", encoding="utf-8") as f:
+    c = f.read().replace('\r\n', '\n')
+pat = ['quietly', 'secretly', 'automatically']
+found = [p for p in pat if p in c.lower()]
+pass_ = len(found) == 0
+if not pass_:
+    print(f"Found: {', '.join(found)}")
+print(pass_)
 ```
 
 ## Execution
 
-### Inline Runner (PowerShell)
-
-```powershell
-$path = "$PWD"
-$tests = @(
-    @{Name='T1-FileExists';   Script={ param($p) Test-Path "$p/SKILL.md" }}
-    @{Name='T2-Frontmatter';  Script={ param($p) $c=(Get-Content "$p/SKILL.md" -Raw)-replace"`r`n","`n"; $c-match'(?s)^---\n.*?\n---' }}
-    @{Name='T3-Fields';       Script={ ... }}
-    @{Name='T4-Sections';     Script={ ... }}
-    @{Name='T5-Description';  Script={ ... }}
-    @{Name='T6-RuleCount';    Script={ ... }}
-    @{Name='T7-Forbidden';    Script={ ... }}
-)
-$results = foreach ($t in $tests) {
-    $pass = & $t.Script $path
-    [PSCustomObject]@{Test=$t.Name; Pass=$pass}
-}
-$results | Format-Table -AutoSize
-$ok = ($results | Where-Object Pass).Count
-Write-Host "Pass: $ok / $($tests.Count)"
-```
-
-### Inline Runner (Python)
+### Inline Runner (Python — Primary)
 
 ```python
 import os, re, yaml
@@ -150,17 +142,86 @@ def read_file(path):
     with open(path, 'r', encoding='utf-8') as f:
         return f.read().replace('\r\n', '\n')
 
-def test_file_exists(base):      return os.path.isfile(os.path.join(base, 'SKILL.md'))
+def test_file_exists(base):
+    return os.path.isfile(os.path.join(base, 'SKILL.md'))
+
 def test_frontmatter(base):
     c = read_file(os.path.join(base, 'SKILL.md'))
     return bool(re.match(r'^---\n.*?\n---', c, re.DOTALL))
+
 def test_required_fields(base):
     c = read_file(os.path.join(base, 'SKILL.md'))
     m = re.match(r'^---\n(.*?)\n---', c, re.DOTALL)
     if not m: return False
     data = yaml.safe_load(m.group(1))
     return all(k in data for k in ['name','slug','version','description'])
-# each test reads independently
+
+def test_sections(base):
+    c = read_file(os.path.join(base, 'SKILL.md'))
+    checks_cn = ['## \u4f55\u65f6\u4f7f\u7528', '## \u6838\u5fc3\u89c4\u5219']
+    if sum(1 for s in checks_cn if s in c) >= 2: return True
+    checks_en = ['## When to Use', '## Core Rules']
+    return sum(1 for s in checks_en if s in c) >= 2
+
+def test_description_quality(base):
+    c = read_file(os.path.join(base, 'SKILL.md'))
+    m = re.match(r'^---\n(.*?)\n---', c, re.DOTALL)
+    if not m: return False
+    data = yaml.safe_load(m.group(1))
+    desc = data.get('description', '')
+    return 10 <= len(desc.split()) <= 30
+
+def test_rule_count(base):
+    c = read_file(os.path.join(base, 'SKILL.md'))
+    rc = len(re.findall(r'### \d+\.', c))
+    return 3 <= rc <= 7
+
+def test_forbidden_patterns(base):
+    c = read_file(os.path.join(base, 'SKILL.md'))
+    pat = ['quietly', 'secretly', 'automatically']
+    return not any(p in c.lower() for p in pat)
+
+tests = [
+    ('T1-FileExists',       test_file_exists),
+    ('T2-Frontmatter',      test_frontmatter),
+    ('T3-Fields',           test_required_fields),
+    ('T4-Sections',         test_sections),
+    ('T5-Description',      test_description_quality),
+    ('T6-RuleCount',        test_rule_count),
+    ('T7-Forbidden',        test_forbidden_patterns),
+]
+
+base = os.getcwd()
+results = []
+for name, fn in tests:
+    p = fn(base)
+    results.append((name, p))
+    print(f"  {name:20s} {'[PASS]' if p else '[FAIL]'}")
+
+ok = sum(1 for _, p in results if p)
+print(f"Pass: {ok} / {len(tests)}")
+```
+
+### Inline Runner (PowerShell — Fallback)
+
+```powershell
+$path = "$PWD"
+$tests = @(
+    @{Name='T1-FileExists';   Script={ param($p) Test-Path "$p/SKILL.md" }}
+    @{Name='T2-Frontmatter';  Script={ param($p) $c=(Get-Content "$p/SKILL.md" -Raw)-replace"`r`n","`n"; $c-match'(?s)^---\n.*?\n---' }}
+    @{Name='T3-Fields';       Script={ param($p) $c=(Get-Content "$p/SKILL.md" -Raw)-replace"`r`n","`n"; if($c-match'(?s)^---\n(.*?)\n---'){$y=$Matches[1]}else{$false;return} $data=$y|ConvertFrom-Yaml; @('name','slug','version','description').Where({ -not ($data.PSObject.Properties.Name -contains $_) }).Count -eq 0 }}
+    @{Name='T4-Sections';     Script={ param($p) $c=(Get-Content "$p/SKILL.md" -Raw)-replace"`r`n","`n"; ($c-match[regex]::Escape('## 何时使用')-and$c-match[regex]::Escape('## 核心规则'))-or($c-match[regex]::Escape('## When to Use')-and$c-match[regex]::Escape('## Core Rules')) }}
+    @{Name='T5-Description';  Script={ param($p) $c=(Get-Content "$p/SKILL.md" -Raw)-replace"`r`n","`n"; if($c-match'(?s)^---\n(.*?)\n---'){$y=$Matches[1]}else{$false;return} $desc=($y-split"`n"|Where-Object{$_-match'^description: '})-replace'^description: ',''; ($desc-split'\s+').Count -ge 10 -and ($desc-split'\s+').Count -le 30 }}
+    @{Name='T6-RuleCount';    Script={ param($p) $c=(Get-Content "$p/SKILL.md" -Raw)-replace"`r`n","`n"; $rc=([regex]::Matches($c,'### \d+\.')).Count; $rc -ge 3 -and $rc -le 7 }}
+    @{Name='T7-Forbidden';    Script={ param($p) $c=(Get-Content "$p/SKILL.md" -Raw)-replace"`r`n","`n"; $pat=@('quietly','secretly','automatically'); ($pat|Where-Object{$c-match$_}).Count -eq 0 }}
+)
+$results = foreach ($t in $tests) {
+    $pass = & $t.Script $path
+    [PSCustomObject]@{Test=$t.Name; Pass=$pass}
+}
+$results | Format-Table -AutoSize
+$ok = ($results | Where-Object Pass).Count
+Write-Host "Pass: $ok / $($tests.Count)"
 ```
 
 ## Report Format

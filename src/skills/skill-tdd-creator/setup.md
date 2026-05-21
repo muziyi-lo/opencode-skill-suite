@@ -4,8 +4,8 @@
 
 ## 前置条件
 
-- **PowerShell 7+**：测试脚本依赖 pwsh
-- **可选：Python 3.8+**：若使用 Python 测试方式
+- **Python 3.8+**：测试脚本依赖 python（推荐，所有测试使用 Python 实现）
+- **可选：PowerShell 7+**：若使用 PowerShell 运行测试（作为 Python 的 fallback）
 - **可选：LLM 访问**：行为评估若使用真实模型需要 API 访问
 
 ## 初始步骤
@@ -17,29 +17,27 @@
 
 ## 验证安装
 
-```powershell
-# 检查技能文件完整性
-$base = ".opencode/skills/skill-tdd-creator"
-$files = @("SKILL.md", "spec.md", "setup.md", "memory-template.md",
-           "references/validation.md", "references/evaluation.md")
-$missing = $files | Where-Object { -not (Test-Path "$base/$_") }
-if ($missing.Count -eq 0) { "✅ 技能安装完整" }
-else { "❌ 缺失: $($missing -join ', ')" }
+```python
+import os
+base = ".opencode/skills/skill-tdd-creator"
+files = ["SKILL.md", "spec.md", "setup.md", "memory-template.md",
+         "references/validation.md", "references/evaluation.md"]
+missing = [f for f in files if not os.path.isfile(os.path.join(base, f))]
+if not missing:
+    print("Skill installation complete")
+else:
+    print(f"Missing: {', '.join(missing)}")
 ```
 
 ## 新技能项目初始化
 
-```powershell
-# 创建新技能项目目录
-$project = "$PWD/tdd-projects/my-new-skill"
-New-Item -ItemType Directory -Path $project -Force | Out-Null
-
-# 初始化测试目录
-New-Item -ItemType Directory -Path "$project/tests" -Force | Out-Null
-
-# 创建空的 SKILL.md
-"---`n---" | Set-Content "$project/SKILL.md"
-
-Write-Host "✅ 项目已创建: $project"
-Write-Host "下一步: 进入 RED 阶段 — 从 references/validation.md 编写测试"
+```python
+import os
+project = "tdd-projects/my-new-skill"
+os.makedirs(project, exist_ok=True)
+os.makedirs(f"{project}/tests", exist_ok=True)
+with open(f"{project}/SKILL.md", "w") as f:
+    f.write("---\n---\n")
+print(f"Project created: {project}")
+print("Next: enter RED phase — write tests from references/validation.md")
 ```

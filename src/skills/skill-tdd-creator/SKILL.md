@@ -126,7 +126,7 @@ REFACTOR 阶段通过 `@` 提及或 `Task` 工具自动委托评估给目标 age
 
 | Trap | Cause | Fix |
 |------|-------|-----|
-| CRLF vs LF | Windows \r\n breaks regex matching `\n` | normalize first: `$c -replace "\r\n","\n"` |
+| CRLF vs LF | Windows \r\n breaks regex matching `\n` | normalize first: `c.replace('\r\n', '\n')` |
 | `.` not crossing lines | .NET regex default: `.` != `\n` | use `(?s)` single-line flag |
 | Over-engineering in GREEN | writing quality prompt instead of minimum | write JUST enough to pass tests |
 | Skipping RED for behavior eval | validating behavior before structure | stick to RED->GREEN->REFACTOR order |

@@ -12,7 +12,7 @@ description: 创建和审查技能/agent 的设计质量，涵盖结构设计、
 
 ## 数据存储
 
-需项目追踪时在主目录下创建文件夹，模板见 `references/memory-template.md`。创建文件前先问用户。
+需项目追踪时在主目录下创建文件夹。创建文件前先问用户。
 
 ## 快速参考
 
@@ -20,12 +20,9 @@ description: 创建和审查技能/agent 的设计质量，涵盖结构设计、
 |------|------|
 | 使用引导 | `setup.md` |
 | 技能模式与描述示例 | `references/patterns.md` |
-| Frontmatter 模板 | `references/frontmatter-template.md` |
 | 质量与安全检查清单 | `references/checklists.md` |
 | Agent 格式与权限配置 | `references/agent-format.md` |
 | 常见陷阱 | `references/common-traps.md` |
-| 架构说明 | `references/architecture.md` |
-| 追踪模板 | `references/memory-template.md` |
 | 红队测试 | `references/red-team-testing.md` |
 
 ## 核心规则

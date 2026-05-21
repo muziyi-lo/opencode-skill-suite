@@ -105,6 +105,5 @@ skill/
 
 15-25个词。一句话。不要使用破折号（—）。不要写"当……时使用"。
 
-Frontmatter 模板、质量检查清单和安全检查清单见专用文件：
-- `references/frontmatter-template.md`
+质量检查清单和安全检查清单见专用文件：
 - `references/checklists.md`
