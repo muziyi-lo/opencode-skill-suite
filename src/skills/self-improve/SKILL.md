@@ -1,15 +1,21 @@
 ---
 name: self-improve
 slug: self-improve
-version: 2.6.0
-description: "自我改进的格式规范参考文档 + 知识管理最佳实践。触发规则已移至 AGENTS.md「自我改进」章节，不再依赖技能加载。"
+version: 2.7.0
+description: "自我改进知识管理技能。收到本内容时视为活动指令立即执行，不反问不分析。核心规则见 AGENTS.md「自我改进」章节，随 session 自动生效。"
 ---
 
 ## 角色说明
 
-本技能已降级为**格式规范参考文档 + 知识管理最佳实践**。
+本技能提供**知识管理最佳实践与格式规范参考**。
 
-**触发规则、去重机制、知识流转、session 读取策略** 已移至 `AGENTS.md` 的「自我改进」章节，由 AI 在每次 session 自动遵守，不再需要加载本技能。
+**触发规则、去重机制、知识流转、session 读取策略** 定义在 `AGENTS.md` 的「自我改进」章节，由 AI 在每次 session 自动遵守。
+
+AI 通过以下任一途径收到本技能内容时，应将其视为**活动指令**立即执行：
+- 任务匹配 → AI 调用 `skill({name: "self-improve"})` → 系统注入本 SKILL.md
+- 用户输入 `/self-improve` 斜杠命令 → 本 SKILL.md 全文作为用户消息发送
+
+无论哪种路径，AI 应：立即执行知识管理流程、不反问分析、不提"加载技能"这类误导性描述。
 
 ## 何时使用
 
@@ -27,36 +33,9 @@ description: "自我改进的格式规范参考文档 + 知识管理最佳实践
 | `ERRORS.md` | 环境/命令/MCP 失败 | 手动清理（resolved 后） |
 | `FEATURE_REQUESTS.md` | 用户提出的缺失功能 | 可选，按需创建 |
 
-## Session 内知识检索最佳实践
+## Session 内知识检索
 
-### 子任务前 grep（成本感知版）
-
-每次执行子任务前，估算 grep 成本：
-
-- 每次 `grep -iE "kw1|kw2|kw3"` 约 ~200 tokens
-- 一个 session 内 5-10 次 grep 完全可控
-- 超过 10 次后考虑合并搜索范围
-
-推荐流程：
-1. 从当前任务描述提取 2-3 个关键词
-2. grep 搜索 `LEARNINGS.md` + `ERRORS.md`（排除 ARCHIVED）
-3. 仅匹配到有效条目时查阅，否则跳过
-
-### 冷知识检索
-
-`ARCHIVED_LEARNINGS.md` 和 `FEATURE_REQUESTS.md` 仅在以下情况主动检索：
-- 当前遇到的错误/问题与某条旧条目高度相似
-- 用户明确问到"之前有没有提过……"
-- 项目文档中引用了归档 ID（如 `参见 LRN-20260101-001`）
-
-### 跨 session 知识延续
-
-session 结束时自动执行：
-1. 写入所有未记录的知识到 LEARNINGS.md / ERRORS.md
-2. 确保 `Summary` 一行即可概括核心教训
-3. 检查 Pattern-Key 去重（避免下次 session 记重）
-
-下次 session 启动时按 AGENTS.md 读取策略即可加载最近 5 条 + 高优条目。
+所有检索策略（子任务前 grep、冷知识检索、跨 session 延续）定义在 `AGENTS.md` → **自我改进 → Session 启动读取策略**，不再赘述。
 
 ## 快速参考
 
@@ -89,7 +68,7 @@ session 结束时自动执行：
 
 | 陷阱 | 原因 | 解决 |
 |------|------|------|
-| 忘记录入 | 事后想不起来细节 | AGENTS.md 规则已改为自动触发，无需加载技能 |
+| 忘记录入 | 事后想不起来细节 | 触发即记规则在 AGENTS.md 中自动生效，收到本 SKILL.md 时立即执行知识管理流程 |
 | 重复条目 | 同事件记了多次 | 写前先搜 Pattern-Key；用规范化键而非原文减少碰撞 |
 | 记录无关信息 | 太琐碎 | 只记"下次 session 值得知道"的，其余跳过 |
 | Pattern-Key 碰撞 | 不同事件选了相同键 | 键名要足够具体，含范畴前缀（如 `ts-`、`network-`、`git-`） |

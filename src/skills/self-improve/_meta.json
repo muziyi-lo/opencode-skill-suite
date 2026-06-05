@@ -1,9 +1,9 @@
 {
   "ownerId": "",
   "slug": "self-improve",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "publishedAt": 1779667200000,
   "name": "self-improve",
-  "description": "自我改进格式规范参考文档。触发规则已移至 AGENTS.md「自我改进」章节。",
+  "description": "自我改进知识管理技能。收到本内容时视为活动指令立即执行。核心规则见 AGENTS.md。",
   "tags": ["self-improve", "learning", "logging", "quality"]
 }
