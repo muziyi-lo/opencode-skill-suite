@@ -1,8 +1,8 @@
 ---
 name: opencode-skill-installer
 slug: opencode-skill-installer
-version: 1.7.0
-description: 从本地 zip 包解压并安装 AI 技能到 OpenCode，支持项目与全局两种路径，提供查询与卸载功能。
+version: 2.2.0
+description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能到 OpenCode，支持版本对比，项目与全局两种路径。关键步骤必须用户确认后才能执行。
 ---
 
 ## 何时使用
@@ -11,40 +11,176 @@ description: 从本地 zip 包解压并安装 AI 技能到 OpenCode，支持项�
 
 ## 数据存储
 
-`.opencode/skills/<name>/`（项目）、`~/.config/opencode/skills/<name>/`（全局）、`.opencode/agents/`（agent）、`.opencode/.tmp/`（临时解压）。
+`.opencode/skills/<name>/`（项目）、`~/.config/opencode/skills/<name>/`（全局）、`.opencode/agents/`（agent）、`.opencode/commands/`（命令，项目级）、`~/.config/opencode/commands/`（命令，全局级）、`.opencode/.tmp/`（临时解压）。
 
 ## 平台约定
 
 命令以 PowerShell（Windows）和 Python（跨平台）双形式提供，详见 `setup.md`。AI 执行前先判断 OS 选用对应命令集。
 
+## 前置检查
+
+每次安装前，先依次完成以下 6 项检查，根据结果选择后续分支：
+
+| 步骤 | 检查项 | 命令（PowerShell） | 命令（Python） |
+|------|--------|-------------------|----------------|
+| ① | 源路径是 zip 还是目录？ | `Test-Path -LiteralPath "<src>" -PathType Container` | `os.path.isdir("<src>")` |
+| ② | Flat 结构？（SKILL.md 在根） | `Test-Path "<src>/SKILL.md"` | `os.path.isfile(f"{src}/SKILL.md")` |
+| ③ | Single/Multi 结构？（子目录含 SKILL.md） | `Get-ChildItem "<src>" -Dir \| Where { Test-Path "$_/SKILL.md" }` | `[d for d in os.listdir(src) if os.path.isfile(f"{src}/{d}/SKILL.md")]` |
+| ④ | 有配套 agents/？ | `Test-Path "<src>/agents"` | `os.path.isdir(f"{src}/agents")` |
+| ⑤ | 有配套 commands/？ | `Test-Path "<src>/commands"` | `os.path.isdir(f"{src}/commands")` |
+| ⑥ | 目标位置已存在同名技能？ | 检查 `.opencode/skills/<name>/` 和 `~/.config/opencode/skills/<name>/` |
+
+**决策树：**
+
+```
+源路径
+├─ zip 文件 ──→ 解压到 .opencode/.tmp/ ──→ 检测结构 ──→ 安装（§3a）
+└─ 目录    ──→ 直接检测结构 ──→ 安装（§3b，跳过解压）
+```
+
 ## 核心规则
 
-### 1. 解压
-解压 zip 到 `.opencode/.tmp/`，用完后清理（命令见 setup.md §解压）。
+### 1. 检测结构
+三种结构：**Flat**（SKILL.md 在根）、**Single**（一个子目录含 SKILL.md）、**Multi**（多个子目录各含 SKILL.md）。同时检测 `agents/` 和 `commands/`（命令见 setup.md §检测）。
 
-### 2. 检测结构
-三种结构：**Flat**（SKILL.md 在根）、**Single**（一个子目录含 SKILL.md）、**Multi**（多个子目录各含 SKILL.md）。同时检测 `agents/`（命令见 setup.md §检测）。
+### 2. 技能名提取与修正
+5 层回退：`_meta.json slug` → 解压/源目录名（裁剪版本/hash 后缀）→ zip 文件名 / 源目录父目录名 → frontmatter `name:` → H1 标题（`# 标题`）。提取后校验，必须符合 `^[a-z0-9]+(-[a-z0-9]+)*$`。大写转小写，空格替换为连字符。若 SKILL.md 有 frontmatter 则 `name` 与最终目录名不一致时自动更新；若无 frontmatter 则不修改文件（命令见 setup.md §命名）。
 
-### 3. 技能名提取
-4 层回退：`_meta.json slug` → 解压目录名（裁剪版本/hash 后缀）→ zip 文件名 → frontmatter name。提取后与 frontmatter 跨校验，必须符合 `^[a-z0-9]+(-[a-z0-9]+)*$`（详见 setup.md §命名）。
+### 3. 安装
 
-### 4. 命名修正
-大写转小写，空格替换为连字符。frontmatter `name` 与目录名不一致时自动更新。
+安装流程分两种模式，根据前置检查结果选择。
 
-### 5. 安装
-展示摘要 → 用户确认 → **覆盖检测**（已存在则询问覆盖/跳过）→ 复制 → **opencode.json 自动创建/更新**（设为 `"allow"`）。全局配置注意 `.jsonc` 扩展名（命令见 setup.md §安装）。
+#### 版本检测（所有模式的公共前置）
 
-### 6. 配套 Agent
-解压目录下有 `agents/` 则复制 `.md` 到 `.opencode/agents/`。已存在时询问覆盖。
+第 ⑥ 步覆盖检测时，若目标已存在同名技能，自动执行版本对比：
 
-### 7. 查询
+1. 读取已安装版 `_meta.json` 的 `version` 字段
+2. 读取新版（临时目录/源目录）`_meta.json` 的 `version` 字段
+3. 展示版本对比：`已安装 v1.0.0 → 新版 v2.0.0`
+4. 根据对比结果提供决策选项：
+
+| 对比结果 | 展示标签 | 默认操作 | 可选操作 |
+|---------|---------|---------|---------|
+| 新版 > 已安装 | `⬆ 升级` | 升级 | 跳过/重装 |
+| 新版 < 已安装 | `⬇ 降级` | 跳过（防误覆盖） | 降级/重装 |
+| 新版 = 已安装 | `🔄 重装` | 重装 | 跳过 |
+| 任意方缺 version | `📦 覆盖` | 覆盖（无法对比） | 跳过 |
+
+无 `_meta.json` 或 `version` 字段时回退为简单「覆盖 / 跳过」选择。
+
+版本对比命令见 `setup.md §版本`。
+
+#### 3a. zip 模式
+
+| 步骤 | 操作 | 用户确认？ | 命令参考 |
+|------|------|-----------|---------|
+| ① | 解压 zip 到 `.opencode/.tmp/` | 否 | setup.md §解压 |
+| ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令） | **是 — 信息确认** | setup.md §检测、§命名 |
+| ③ | 询问安装位置（`project` / `global`），默认 `project` | **是 — 位置选择** | setup.md §位置选择 |
+| ④ | 版本检测：目标已存在同名技能？存在则版本对比 + 决策 | **是 — 版本确认+操作选择** | setup.md §版本 |
+| ⑤ | 复制到对应路径 | 否 | setup.md §复制 |
+| ⑥ | 更新 `opencode.json`（项目）或 `opencode.jsonc`（全局），设为 `"allow"`；文件不存在则自动创建 | 否 | setup.md §配置 |
+| ⑦ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | §4 |
+| ⑧ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | §4 |
+| ⑨ | **必须询问是否清理源包**（源码真相源目录永久保留，清理仅针对临时解压目录或下载的 zip 包） | **是 — 是否清理？** | 清理顺序：`.opencode/.tmp/` → 源 zip 包 → 源目录（仅非源码真相源的临时源） |
+
+**确认点汇总：** 步骤 ②③④⑦⑧⑨ 共 6 次用户确认，不可跳过。
+
+#### 3b. 目录模式
+
+与 zip 模式基本相同，区别：
+
+- **跳过步骤 ①**（无需解压）
+- 检测直接在源目录上进行
+- 步骤 ⑨ 源清理：目录模式下清理整条源目录路径（非 zip 包）；非源码真相源的临时源才清理，永久源码跳过
+
+| 步骤 | 与 zip 模式差异 |
+|------|----------------|
+| ① | 不存在，直接进入检测 |
+| ② | 检测路径为源目录本身而非 `.opencode/.tmp/` |
+| ④ | 版本检测读取源目录 `_meta.json`（而非临时解压目录） |
+| ⑨ | 清理源目录而非 zip 包 |
+
+#### 3c. 多技能包
+
+解压后或源目录下有多个子目录各含 SKILL.md（Multi 结构），则：
+
+1. 列出所有技能（序号 + 名称 + 版本）
+2. 让用户选择安装哪些（可多选）
+3. 逐个按 §3a/§3b 流程处理，每个技能独立做覆盖检测
+
+### 4. 配套 Agent 与命令
+
+安装目录/解压目录下有 `agents/` 则复制 `.md` 到 `.opencode/agents/`。已存在时询问覆盖。zip 模式在步骤⑦执行，目录模式在步骤⑥后执行。
+
+安装目录/解压目录下有 `commands/` 则复制 `.md` 到对应命令目录：
+- 项目安装 → `.opencode/commands/<文件名>.md`
+- 全局安装 → `~/.config/opencode/commands/<文件名>.md`
+
+已存在时询问覆盖。zip 模式在步骤⑧执行，目录模式在步骤⑦后执行。
+
+**更新时命令同步规则**：升级/重装时（版本检测结果为升级或重装），在执行命令复制前先删除目标命令目录中所有与新版 `commands/` 同名的 `.md` 文件，确保旧版残留被清理，再复制新版命令。若新版无 `commands/` 目录，跳过命令部署，保留既有命令。
+
+**安装完成提示**：若技能包含 `commands/` 且安装成功，提示用户该技能提供配套命令，建议使用对应信号词触发。对于 `self-improve` 等依赖命令注入规则到 AGENTS.md 的技能，建议用户运行配套命令以完成完整安装。
+
+### 5. 查询
 批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装（命令见 setup.md §查询）。
 
-### 8. 卸载
-检查项目+全局位置 → 确认删除 → 清理 opencode.json 条目 → 询问是否删除同名校 agent。无法卸载自身。
+### 6. 卸载
 
-### 9. 验证
-验证清单：SKILL.md 存在 / frontmatter name 可解析 / 命名合法 / _meta.json 无错 / agent 完整 / opencode.json 已配置。若被 deny 手动改为 `"allow"`。
+| 步骤 | 操作 | 用户确认？ |
+|------|------|-----------|
+| ① | 检查项目路径 `.opencode/skills/<name>/` 是否存在 | 否 |
+| ② | 检查全局路径 `~/.config/opencode/skills/<name>/` 是否存在 | 否 |
+| ③ | 展示检测到的安装位置，**询问确认删除** | **是** |
+| ④ | 删除对应目录 | 否 |
+| ⑤ | 清理 `opencode.json` / `opencode.jsonc` 中对应条目 | 否 |
+| ⑥ | 询问是否一并删除同名校 agent（`.opencode/agents/<name>.md`） | **是** |
+| ⑦ | 询问是否一并删除同名命令（`.opencode/commands/<name>.md` 或 `~/.config/opencode/commands/<name>.md`） | **是** |
+
+**注意：** 无法卸载自身。若用户要求卸载 `opencode-skill-installer`，提示手动删除。
+
+### 7. 验证
+安装后执行验证清单：
+
+| 检查项 | 命令（PowerShell） |
+|--------|-------------------|
+| SKILL.md 存在 | `Test-Path "<target>/SKILL.md"` |
+| frontmatter name 或 H1 标题可解析 | 优先 `^name: `；无则取 `^# \S+` |
+| 命名合法 | `$name -match '^[a-z0-9]+(-[a-z0-9]+)*$'` |
+| _meta.json 无错 | `Get-Content "<target>/_meta.json" \| ConvertFrom-Json` |
+| opencode.json 已配置 | `(Get-Content ".opencode/opencode.json" \| ConvertFrom-Json).skills."<name>"` |
+| 配套命令已部署 | 若有 `commands/`，检查 `.opencode/commands/` 或 `~/.config/opencode/commands/` 下对应文件存在 |
+
+若发现配置为 `"deny"`，手动改为 `"allow"`。
+
+### 8. 自身安装/更新
+
+安装或更新 `opencode-skill-installer` 自身时：
+
+| 步骤 | 操作 |
+|------|------|
+| ① | 用户提供源路径（`$ARGUMENTS` 或从对话中获取），指向新版安装器所在目录或 zip 包 |
+| ② | 按 §3a/§3b 检测源结构（目录模式优先），验证为合法安装器包 |
+| ③ | 询问安装位置（`project` / `global`），默认沿用原有安装位置 |
+| ④ | 版本检测：展示已安装版 vs 新版版本，自动选择升级/重装 |
+| ⑤ | 执行安装（§3a/§3b），跳过清理步骤（用户提供的源路径不应自动清理） |
+| ⑥ | 安装完成后，**提示用户重启 opencode 会话** 使新配置生效 |
+
+**卸载自身：** 不受支持。用户需手动执行：
+```powershell
+Remove-Item "$env:USERPROFILE\.config\opencode\skills\opencode-skill-installer\" -Recurse -Force
+# 并清理 opencode.jsonc 中对应条目
+```
+
+## 权限/配置
+
+| 权限 | 值 | 说明 |
+|------|----|------|
+| `skills.io` | `allow` | 读写 `.opencode/skills/`、`.opencode/agents/`、`.opencode/commands/`、`.opencode/.tmp/` |
+| `bash` | `allow` | 执行 PowerShell/Python 命令操作文件系统 |
+| `write` | `allow` | 创建/更新/删除技能目录和配置文件 |
+| `read` | `allow` | 读取 zip 包和已安装技能，无需确认 |
 
 ## 常见陷阱
 
@@ -62,6 +198,15 @@ description: 从本地 zip 包解压并安装 AI 技能到 OpenCode，支持项�
 | opencode.json 不存在 | 首次安装 | 自动创建 |
 | 卸载自身 | 正在使用中 | 提示手动删除 |
 | 目录已删但配置残留 | 手动删除后未清理 | 仅清理配置 |
+| 源包未清理 | 安装后留下 zip/源目录 | 安装成功后自动删除源包 |
+| SKILL.md 无 frontmatter | 从 `^name:` 提取不到 | 回退到 H1 标题 `^# ` |
+| 目录模式误用 zip 命令 | 源是目录却执行解压 | 走 §3b 跳过解压步骤 |
+| 跳过用户确认点 | AI 批量执行多步未暂停 | 每步执行后等待用户确认 |
+| 自身更新后未重启 | 配置已更新但旧会话仍生效 | 提示用户重启 opencode 会话 |
+| 版本对比缺 version 字段 | 新旧任一方缺少 `_meta.json` 或 `version` | 回退为简单覆盖/跳过选择 |
+| 降级操作误覆盖新技能 | 新版有 bug 想回退，却用旧包覆盖 | 降级默认操作为「跳过」，需用户主动确认降级 |
+| 配套命令未部署 | 技能含 `commands/` 但安装时未复制到命令目录 | 安装时检测 `commands/` 并自动部署到对应位置：项目→`.opencode/commands/`，全局→`~/.config/opencode/commands/` |
+| 源目录与安装目录混淆 | 分不清源码真相源和运行时副本的区别 | 源码真相源（如项目的 `Production/skills/<name>/`）是永久目录，`.opencode/skills/<name>/` 是运行时副本。清理仅针对临时目录和 zip 包，永久源码不清理 |
 
 ## 相关技能
 

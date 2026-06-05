@@ -49,6 +49,9 @@ $skillDirs = Get-ChildItem ".opencode/.tmp" -Directory |
 
 # 配套 agent
 $hasAgents = Test-Path ".opencode/.tmp/agents"
+
+# 配套命令
+$hasCommands = Test-Path ".opencode/.tmp/commands"
 ```
 
 **Python（跨平台）**
@@ -65,6 +68,9 @@ skill_dirs = [d for d in os.listdir(tmp)
 
 # 配套 agent
 has_agents = os.path.isdir(f"{tmp}/agents")
+
+# 配套命令
+has_commands = os.path.isdir(f"{tmp}/commands")
 ```
 
 ---
@@ -137,34 +143,67 @@ bool(re.match(r'^[a-z0-9]+(-[a-z0-9]+)*$', normalized))
 
 ---
 
-### 读取并更新 SKILL.md frontmatter name
+### 读取 SKILL.md 中的名称（支持无 frontmatter 回退到 H1）
 
 **PowerShell**
 ```powershell
-# 读取 name
-$line = (Get-Content "SKILL.md" -TotalCount 20) -match '^name: '
-$oldName = ($line -split ':\s*')[1].Trim()
+$lines = Get-Content "SKILL.md" -TotalCount 20
 
-# 更新 name（含空格修正）
-$newName = $oldName.ToLower() -replace ' ', '-'
-(Get-Content "SKILL.md") -replace '^name: .*', "name: $newName" |
-    Set-Content "SKILL.md"
+# 优先 frontmatter name:
+$nameLine = $lines -match '^name:\s+'
+if ($nameLine) {
+    $name = ($nameLine -split ':\s*')[1].Trim()
+} else {
+    # 回退到 H1 标题
+    $h1 = $lines -match '^#\s+\S+'
+    $name = ($h1[0] -replace '^#\s+', '').Trim()
+}
+
+# 更新 name（含空格修正）— 仅当有 frontmatter 时
+$newName = $name.ToLower() -replace ' ', '-'
+if ($nameLine) {
+    (Get-Content "SKILL.md") -replace '^name: .*', "name: $newName" |
+        Set-Content "SKILL.md"
+}
+# 无 frontmatter 不修改文件，仅提取名称用于安装
 ```
 
 **Python（跨平台）**
 ```python
-with open("SKILL.md") as f:
-    lines = f.readlines()
+import re
 
-# 读取并修正 name
-for i, line in enumerate(lines):
+with open("SKILL.md") as f:
+    lines = f.readlines()[:20]
+
+# 优先 frontmatter name:
+name = None
+for line in lines:
     if line.startswith("name:"):
-        new_name = line.split(":", 1)[1].strip().lower().replace(" ", "-")
-        lines[i] = f"name: {new_name}\n"
+        name = line.split(":", 1)[1].strip()
         break
 
-with open("SKILL.md", "w") as f:
-    f.writelines(lines)
+# 回退到 H1 标题
+if not name:
+    for line in lines:
+        if line.startswith("# ") and not line.startswith("## "):
+            name = line[2:].strip()
+            break
+
+# 更新 name — 仅当有 frontmatter 时
+if name:
+    new_name = name.lower().replace(" ", "-")
+    # 有 frontmatter 才写回
+    has_fm = any(l.startswith("name:") for l in open("SKILL.md").readlines()[:3])
+    if has_fm:
+        with open("SKILL.md") as f:
+            all_lines = f.readlines()
+        for i, line in enumerate(all_lines):
+            if line.startswith("name:"):
+                all_lines[i] = f"name: {new_name}\n"
+                break
+        with open("SKILL.md", "w") as f:
+            f.writelines(all_lines)
+    # 无 frontmatter 仅返回 new_name 用于安装
 ```
 
 ---
@@ -199,9 +238,64 @@ shutil.copytree("source", "target", dirs_exist_ok=True)
 
 ---
 
-### 修改或创建 opencode.json
+### 复制命令文件
 
-**PowerShell（更新已有配置）**
+根据安装位置（项目/全局）复制 `commands/` 下所有 `.md` 到对应命令目录。
+
+**PowerShell**
+```powershell
+# 检测命令文件
+$cmdFiles = Get-ChildItem "source/commands/*.md"
+
+# 确定目标命令目录
+$cmdTarget = if ($location -eq "project") {
+    ".opencode/commands"
+} else {
+    if ($IsWindows) { "$env:USERPROFILE\.config\opencode\commands" }
+    else { "$HOME/.config/opencode/commands" }
+}
+if (-not (Test-Path $cmdTarget)) { New-Item -ItemType Directory -Path $cmdTarget -Force }
+
+# 逐个复制，已存在则询问覆盖
+foreach ($cmd in $cmdFiles) {
+    $dest = Join-Path $cmdTarget $cmd.Name
+    if (Test-Path $dest) {
+        $overwrite = Read-Host "命令 $($cmd.Name) 已存在，覆盖？(y/N)"
+        if ($overwrite -eq 'y') { Copy-Item -Path $cmd.FullName -Destination $dest -Force }
+    } else {
+        Copy-Item -Path $cmd.FullName -Destination $dest
+    }
+}
+```
+
+**Python（跨平台）**
+```python
+import os, shutil, glob
+
+# 检测命令文件
+cmd_files = glob.glob("source/commands/*.md")
+
+# 确定目标命令目录
+home = os.path.expanduser("~")
+cmd_target = ".opencode/commands" if location == "project" else f"{home}/.config/opencode/commands"
+os.makedirs(cmd_target, exist_ok=True)
+
+# 逐个复制，已存在则询问覆盖
+for cmd in cmd_files:
+    dest = os.path.join(cmd_target, os.path.basename(cmd))
+    if os.path.exists(dest):
+        overwrite = input(f"命令 {os.path.basename(cmd)} 已存在，覆盖？(y/N): ").strip().lower()
+        if overwrite == 'y':
+            shutil.copy2(cmd, dest)
+    else:
+        shutil.copy2(cmd, dest)
+```
+
+---
+
+### 修改或创建 opencode.json / opencode.jsonc
+
+**PowerShell（项目级 .json）**
 ```powershell
 $cfgPath = ".opencode/opencode.json"
 $name = "my-skill"
@@ -216,15 +310,193 @@ $cfg.skills."$name" = "allow"
 $cfg | ConvertTo-Json -Depth 10 | Set-Content $cfgPath
 ```
 
-**Python（跨平台，自动创建）**
+**PowerShell（全局级 .jsonc — Windows）**
+```powershell
+$cfgPath = "$env:USERPROFILE\.config\opencode\opencode.jsonc"
+$name = "my-skill"
+
+if (Test-Path $cfgPath) {
+    $cfg = Get-Content $cfgPath | ConvertFrom-Json
+} else {
+    $cfg = @{}
+}
+if (-not $cfg.skills) { $cfg.skills = @{} }
+$cfg.skills."$name" = "allow"
+# opencode.jsonc 允许注释，但写入标准 JSON 即可
+$cfg | ConvertTo-Json -Depth 10 | Set-Content $cfgPath
+```
+
+**PowerShell（全局级 .jsonc — Linux）**
+```powershell
+$cfgPath = "$HOME/.config/opencode/opencode.jsonc"
+$name = "my-skill"
+
+if (Test-Path $cfgPath) {
+    $cfg = Get-Content $cfgPath | ConvertFrom-Json
+} else {
+    $cfg = @{}
+}
+if (-not $cfg.skills) { $cfg.skills = @{} }
+$cfg.skills."$name" = "allow"
+$cfg | ConvertTo-Json -Depth 10 | Set-Content $cfgPath
+```
+
+**Python（跨平台，自动创建 — 项目/全局通用）**
 ```python
 import json, os
+# 项目: ".opencode/opencode.json"
+# 全局 (Windows): os.path.expanduser("~/.config/opencode/opencode.jsonc")
+# 全局 (Linux):   os.path.expanduser("~/.config/opencode/opencode.jsonc")
 cfg_path = ".opencode/opencode.json"
 name = "my-skill"
 
 cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
 cfg.setdefault("skills", {})[name] = "allow"
 json.dump(cfg, open(cfg_path, "w"), indent=2)
+```
+
+---
+
+### 安装位置选择（项目级 vs 全局）
+
+先询问用户，根据选择设置目标路径：
+
+**PowerShell**
+```powershell
+$location = Read-Host "安装位置？(project/global) [project]"
+if (-not $location) { $location = "project" }
+
+if ($location -eq "project") {
+    $target = ".opencode/skills"
+    # 也支持本地路径如 "path/to/project/.opencode/skills"
+    $cfgTarget = ".opencode/opencode.json"
+} else {
+    if ($IsWindows) {
+        $target = "$env:USERPROFILE\.config\opencode\skills"
+        $cfgTarget = "$env:USERPROFILE\.config\opencode\opencode.jsonc"
+    } else {
+        $target = "$HOME/.config/opencode/skills"
+        $cfgTarget = "$HOME/.config/opencode/opencode.jsonc"
+    }
+}
+# 检查目标目录是否存在
+if (-not (Test-Path $target)) { New-Item -ItemType Directory -Path $target -Force }
+```
+
+**Python（跨平台）**
+```python
+import os
+
+location = input("安装位置？(project/global) [project]: ").strip().lower()
+if not location:
+    location = "project"
+
+if location == "project":
+    target = ".opencode/skills"
+    cfg_target = ".opencode/opencode.json"
+else:
+    home = os.path.expanduser("~")
+    target = f"{home}/.config/opencode/skills"
+    cfg_target = f"{home}/.config/opencode/opencode.jsonc"
+
+os.makedirs(target, exist_ok=True)
+```
+
+---
+
+### 读取版本（安装版 vs 新版）
+
+**PowerShell**
+```powershell
+# 读取已安装版本的 version
+$installedMeta = ".opencode/skills/<name>/_meta.json"
+$installedVersion = $null
+if (Test-Path $installedMeta) {
+    $meta = Get-Content $installedMeta | ConvertFrom-Json
+    $installedVersion = $meta.version
+}
+
+# 读取新版（临时目录/源目录）的 version
+$newMeta = ".opencode/.tmp/_meta.json"   # zip 解压后
+# 或
+$newMeta = "path/to/source/_meta.json"    # 目录模式
+$newVersion = $null
+if (Test-Path $newMeta) {
+    $meta = Get-Content $newMeta | ConvertFrom-Json
+    $newVersion = $meta.version
+}
+
+# 版本对比
+function Compare-Versions {
+    param($v1, $v2)
+    if (-not $v1 -or -not $v2) { return "unknown" }
+    $parts1 = $v1 -split '\.'
+    $parts2 = $v2 -split '\.'
+    for ($i = 0; $i -lt [Math]::Max($parts1.Count, $parts2.Count); $i++) {
+        $a = if ($i -lt $parts1.Count) { [int]$parts1[$i] } else { 0 }
+        $b = if ($i -lt $parts2.Count) { [int]$parts2[$i] } else { 0 }
+        if ($a -gt $b) { return "downgrade" }   # 已安装 > 新版
+        if ($a -lt $b) { return "upgrade" }     # 新版 > 已安装
+    }
+    return "equal"
+}
+
+$result = Compare-Versions $installedVersion $newVersion
+switch ($result) {
+    "upgrade"   { "⬆ 升级: v$installedVersion → v$newVersion" }
+    "downgrade" { "⬇ 降级: v$installedVersion → v$newVersion" }
+    "equal"     { "🔄 重装: v$newVersion（相同版本）" }
+    "unknown"   { "📦 覆盖: 无法对比版本" }
+}
+
+```
+
+**Python（跨平台）**
+```python
+import os, json, re
+
+def semver_cmp(v1, v2):
+    """返回 'upgrade' / 'downgrade' / 'equal' / 'unknown'"""
+    if not v1 or not v2:
+        return "unknown"
+    try:
+        p1 = [int(x) for x in str(v1).split('.')]
+        p2 = [int(x) for x in str(v2).split('.')]
+        max_len = max(len(p1), len(p2))
+        p1 += [0] * (max_len - len(p1))
+        p2 += [0] * (max_len - len(p2))
+        for a, b in zip(p1, p2):
+            if a > b: return "downgrade"
+            if a < b: return "upgrade"
+        return "equal"
+    except (ValueError, AttributeError):
+        return "unknown"
+
+# 读取已安装版本
+installed_meta = f".opencode/skills/{name}/_meta.json"
+installed_version = None
+if os.path.exists(installed_meta):
+    meta = json.load(open(installed_meta))
+    installed_version = meta.get("version")
+
+# 读取新版版本
+new_meta = ".opencode/.tmp/_meta.json"  # zip 解压后
+# 或
+new_meta = "path/to/source/_meta.json"   # 目录模式
+new_version = None
+if os.path.exists(new_meta):
+    meta = json.load(open(new_meta))
+    new_version = meta.get("version")
+
+# 对比
+result = semver_cmp(installed_version, new_version)
+labels = {
+    "upgrade": f"⬆ 升级: v{installed_version} → v{new_version}",
+    "downgrade": f"⬇ 降级: v{installed_version} → v{new_version}",
+    "equal": f"🔄 重装: v{new_version}（相同版本）",
+    "unknown": f"📦 覆盖: 无法对比版本",
+}
+print(labels.get(result, "📦 覆盖"))
 ```
 
 ---
@@ -373,7 +645,7 @@ if os.path.isdir(global_dir):
 
 ---
 
-### 卸载技能（目录 + opencode.json 清理）
+### 卸载技能（目录 + opencode.json / opencode.jsonc 清理）
 
 **PowerShell**
 ```powershell
@@ -399,7 +671,7 @@ if (Test-Path $globalPathNix) {
     Write-Host "  ✅ 已删除全局安装"
 }
 
-# 清理 opencode.json
+# 清理 opencode.json（项目级）
 $cfgPath = ".opencode/opencode.json"
 if (Test-Path $cfgPath) {
     $cfg = Get-Content $cfgPath | ConvertFrom-Json
@@ -407,6 +679,28 @@ if (Test-Path $cfgPath) {
         $cfg.skills.PSObject.Properties.Remove($name)
         $cfg | ConvertTo-Json -Depth 10 | Set-Content $cfgPath
         Write-Host "  ✅ 已清理 opencode.json 中的 $name 条目"
+    }
+}
+
+# 清理 opencode.jsonc（全局 — Windows）
+$cfgPathGlobal = "$env:USERPROFILE\.config\opencode\opencode.jsonc"
+if (Test-Path $cfgPathGlobal) {
+    $cfg = Get-Content $cfgPathGlobal | ConvertFrom-Json
+    if ($cfg.skills.$name) {
+        $cfg.skills.PSObject.Properties.Remove($name)
+        $cfg | ConvertTo-Json -Depth 10 | Set-Content $cfgPathGlobal
+        Write-Host "  ✅ 已清理全局 opencode.jsonc 中的 $name 条目"
+    }
+}
+
+# 清理 opencode.jsonc（全局 — Linux）
+$cfgPathGlobalNix = "$HOME/.config/opencode/opencode.jsonc"
+if (Test-Path $cfgPathGlobalNix) {
+    $cfg = Get-Content $cfgPathGlobalNix | ConvertFrom-Json
+    if ($cfg.skills.$name) {
+        $cfg.skills.PSObject.Properties.Remove($name)
+        $cfg | ConvertTo-Json -Depth 10 | Set-Content $cfgPathGlobalNix
+        Write-Host "  ✅ 已清理全局 opencode.jsonc 中的 $name 条目"
     }
 }
 ```
@@ -430,13 +724,21 @@ if os.path.isdir(global_dir):
     shutil.rmtree(global_dir)
     print(f"  ✅ 已删除全局安装")
 
-# 清理 opencode.json
+# 清理 opencode.json（项目级）
 cfg_path = ".opencode/opencode.json"
 if os.path.exists(cfg_path):
     cfg = json.load(open(cfg_path))
     if cfg.get("skills", {}).pop(name, None):
         json.dump(cfg, open(cfg_path, "w"), indent=2)
         print(f"  ✅ 已清理 opencode.json 中的 {name} 条目")
+
+# 清理 opencode.jsonc（全局）
+cfg_path_global = f"{home}/.config/opencode/opencode.jsonc"
+if os.path.exists(cfg_path_global):
+    cfg = json.load(open(cfg_path_global))
+    if cfg.get("skills", {}).pop(name, None):
+        json.dump(cfg, open(cfg_path_global, "w"), indent=2)
+        print(f"  ✅ 已清理全局 opencode.jsonc 中的 {name} 条目")
 ```
 
 ---
