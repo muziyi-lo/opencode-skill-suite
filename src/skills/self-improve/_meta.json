@@ -1,7 +1,7 @@
 {
   "ownerId": "",
   "slug": "self-improve",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "publishedAt": 1779667200000,
   "name": "self-improve",
   "description": "自我改进知识管理技能。收到本内容时视为活动指令立即执行。核心规则见 AGENTS.md。",
