@@ -1,7 +1,7 @@
 ---
 name: opencode-skill-installer
 slug: opencode-skill-installer
-version: 2.2.0
+version: 2.3.0
 description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能到 OpenCode，支持版本对比，项目与全局两种路径。关键步骤必须用户确认后才能执行。
 ---
 
@@ -15,20 +15,42 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 
 ## 平台约定
 
-命令以 PowerShell（Windows）和 Python（跨平台）双形式提供，详见 `setup.md`。AI 执行前先判断 OS 选用对应命令集。
+Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用 Python 命令（详见 `setup-python.md`）。AI 执行前先判断 OS 选读对应文件。
+
+## 脚本辅助
+
+优先调用 `src/install.ps1` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
+
+```powershell
+. .opencode/skills/opencode-skill-installer/src/install.ps1
+```
+
+函数列表详见 `references/quickref.md`。AI 负责用户交互和决策，脚本执行具体操作。
 
 ## 前置检查
 
 每次安装前，先依次完成以下 6 项检查，根据结果选择后续分支：
 
-| 步骤 | 检查项 | 命令（PowerShell） | 命令（Python） |
-|------|--------|-------------------|----------------|
-| ① | 源路径是 zip 还是目录？ | `Test-Path -LiteralPath "<src>" -PathType Container` | `os.path.isdir("<src>")` |
-| ② | Flat 结构？（SKILL.md 在根） | `Test-Path "<src>/SKILL.md"` | `os.path.isfile(f"{src}/SKILL.md")` |
-| ③ | Single/Multi 结构？（子目录含 SKILL.md） | `Get-ChildItem "<src>" -Dir \| Where { Test-Path "$_/SKILL.md" }` | `[d for d in os.listdir(src) if os.path.isfile(f"{src}/{d}/SKILL.md")]` |
-| ④ | 有配套 agents/？ | `Test-Path "<src>/agents"` | `os.path.isdir(f"{src}/agents")` |
-| ⑤ | 有配套 commands/？ | `Test-Path "<src>/commands"` | `os.path.isdir(f"{src}/commands")` |
+| 步骤 | 检查项 | 命令 |
+|------|--------|------|
+| ① | 源路径是 zip 还是目录？ | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
+| ② | Flat 结构？（SKILL.md 在根） | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
+| ③ | Single/Multi 结构？（子目录含 SKILL.md） | `Test-SkillSource -Path "<src>"` |
+| ④ | 有配套 agents/？ | `Test-SkillSource -Path "<src>"` |
+| ⑤ | 有配套 commands/？ | `Test-SkillSource -Path "<src>"` |
 | ⑥ | 目标位置已存在同名技能？ | 检查 `.opencode/skills/<name>/` 和 `~/.config/opencode/skills/<name>/` |
+
+#### 安装前置确认
+在执行前置检查之前，先展示安装确认行，让用户在开始前纠正理解偏差：
+
+```
+📌 安装前置确认：
+- 源路径：[xxx.zip]
+- 来源类型：[zip / 目录]
+- 目标位置：[project / global]
+- 操作类型：[安装 / 升级 / 降级 / 重装]
+正确吗？
+```
 
 **决策树：**
 
@@ -41,10 +63,12 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 ## 核心规则
 
 ### 1. 检测结构
-三种结构：**Flat**（SKILL.md 在根）、**Single**（一个子目录含 SKILL.md）、**Multi**（多个子目录各含 SKILL.md）。同时检测 `agents/` 和 `commands/`（命令见 setup.md §检测）。
+三种结构：**Flat**（SKILL.md 在根）、**Single**（一个子目录含 SKILL.md）、**Multi**（多个子目录各含 SKILL.md）。同时检测 `agents/` 和 `commands/`。
+优先调用 `Test-SkillSource -Path "<path>"` 一次性获取所有信息。
 
 ### 2. 技能名提取与修正
-5 层回退：`_meta.json slug` → 解压/源目录名（裁剪版本/hash 后缀）→ zip 文件名 / 源目录父目录名 → frontmatter `name:` → H1 标题（`# 标题`）。提取后校验，必须符合 `^[a-z0-9]+(-[a-z0-9]+)*$`。大写转小写，空格替换为连字符。若 SKILL.md 有 frontmatter 则 `name` 与最终目录名不一致时自动更新；若无 frontmatter 则不修改文件（命令见 setup.md §命名）。
+5 层回退：`_meta.json slug` → 解压/源目录名（裁剪版本/hash 后缀）→ zip 文件名 / 源目录父目录名 → frontmatter `name:` → H1 标题（`# 标题`）。提取后校验，必须符合 `^[a-z0-9]+(-[a-z0-9]+)*$`。大写转小写，空格替换为连字符。若 SKILL.md 有 frontmatter 则 `name` 与最终目录名不一致时自动更新；若无 frontmatter 则不修改文件。
+优先调用 `Get-SkillName -SourceDir <dir> -ZipName <zip> -FrontmatterName <name>` 提取名称。
 
 ### 3. 安装
 
@@ -68,20 +92,20 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 
 无 `_meta.json` 或 `version` 字段时回退为简单「覆盖 / 跳过」选择。
 
-版本对比命令见 `setup.md §版本`。
+优先调用 `Compare-SkillVersion -InstalledVersion <v1> -NewVersion <v2>` 进行版本对比。
 
 #### 3a. zip 模式
 
 | 步骤 | 操作 | 用户确认？ | 命令参考 |
 |------|------|-----------|---------|
-| ① | 解压 zip 到 `.opencode/.tmp/` | 否 | setup.md §解压 |
-| ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令） | **是 — 信息确认** | setup.md §检测、§命名 |
-| ③ | 询问安装位置（`project` / `global`），默认 `project` | **是 — 位置选择** | setup.md §位置选择 |
-| ④ | 版本检测：目标已存在同名技能？存在则版本对比 + 决策 | **是 — 版本确认+操作选择** | setup.md §版本 |
-| ⑤ | 复制到对应路径 | 否 | setup.md §复制 |
-| ⑥ | 更新 `opencode.json`（项目）或 `opencode.jsonc`（全局），设为 `"allow"`；文件不存在则自动创建 | 否 | setup.md §配置 |
-| ⑦ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | §4 |
-| ⑧ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | §4 |
+| ① | 解压 zip 到 `.opencode/.tmp/` | 否 | `Expand-Archive` 或 `Test-SkillSource` 自动检测 |
+| ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令） | **是 — 信息确认** | `Get-SkillName` / `Get-SkillVersion` |
+| ③ | 询问安装位置（`project` / `global`），默认 `project` | **是 — 位置选择** | — |
+| ④ | 版本检测：目标已存在同名技能？存在则版本对比 + 决策 | **是 — 版本确认+操作选择** | `Compare-SkillVersion` |
+| ⑤ | 复制到对应路径 | 否 | `Copy-SkillToTarget` |
+| ⑥ | 更新 `opencode.json`（项目）或 `opencode.jsonc`（全局），设为 `"allow"`；文件不存在则自动创建 | 否 | `Update-OpencodeConfig` |
+| ⑦ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | `Copy-Item` |
+| ⑧ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | `Deploy-CommandFiles` |
 | ⑨ | **必须询问是否清理源包**（源码真相源目录永久保留，清理仅针对临时解压目录或下载的 zip 包） | **是 — 是否清理？** | 清理顺序：`.opencode/.tmp/` → 源 zip 包 → 源目录（仅非源码真相源的临时源） |
 
 **确认点汇总：** 步骤 ②③④⑦⑧⑨ 共 6 次用户确认，不可跳过。
@@ -124,7 +148,7 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 **安装完成提示**：若技能包含 `commands/` 且安装成功，提示用户该技能提供配套命令，建议使用对应信号词触发。对于 `self-improve` 等依赖命令注入规则到 AGENTS.md 的技能，建议用户运行配套命令以完成完整安装。
 
 ### 5. 查询
-批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装（命令见 setup.md §查询）。
+批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装。参考 `setup.md` 和 `src/install.ps1` 中的操作函数。
 
 ### 6. 卸载
 
@@ -143,16 +167,29 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 ### 7. 验证
 安装后执行验证清单：
 
-| 检查项 | 命令（PowerShell） |
-|--------|-------------------|
+| 检查项 | 方式 |
+|--------|------|
 | SKILL.md 存在 | `Test-Path "<target>/SKILL.md"` |
-| frontmatter name 或 H1 标题可解析 | 优先 `^name: `；无则取 `^# \S+` |
-| 命名合法 | `$name -match '^[a-z0-9]+(-[a-z0-9]+)*$'` |
-| _meta.json 无错 | `Get-Content "<target>/_meta.json" \| ConvertFrom-Json` |
-| opencode.json 已配置 | `(Get-Content ".opencode/opencode.json" \| ConvertFrom-Json).skills."<name>"` |
-| 配套命令已部署 | 若有 `commands/`，检查 `.opencode/commands/` 或 `~/.config/opencode/commands/` 下对应文件存在 |
+| frontmatter name 或 H1 标题可解析 | `Get-SkillName -SourceDir <target>` |
+| 命名合法 | `Get-SkillName` 返回值匹配 `^[a-z0-9]+(-[a-z0-9]+)*$` |
+| _meta.json 无错 | `Get-SkillVersion -MetaPath "<target>/_meta.json"` |
+| opencode.json 已配置 | `Update-OpencodeConfig -SkillName <name> -Scope project`（无报错） |
+| 配套命令已部署 | 若有 `commands/`，检查对应命令目录下文件存在 |
 
 若发现配置为 `"deny"`，手动改为 `"allow"`。
+
+### 7a. 安装失败分级恢复
+
+安装过程中某一步骤失败时，按以下分级路径处理：
+
+| 失败步骤 | 恢复行为 |
+|---------|---------|
+| 解压失败（zip 损坏/不完整） | 提示检查 zip 完整性 → 自动重试一次 → 仍失败则建议用户重新下载 |
+| 结构检测失败 | 提示源路径中无合法技能包 → 列出检测到的文件内容辅助定位 → 询问用户是否手动指定 |
+| 复制失败（权限/空间不足） | 检查目标磁盘空间 + 路径可写性 → 报告具体原因 → 建议更换安装位置 |
+| 配置写失败（opencode.json 不可写） | 检查文件权限和目录存在性 → 输出手动配置指引让用户自行操作 |
+
+**Windows 特有问题：** 压缩包内长路径（超过 260 字符）可能导致解压到 `.opencode/.tmp/` 失败，此时需加 `\\?\` 前缀或缩短源 zip 路径。
 
 ### 8. 自身安装/更新
 
