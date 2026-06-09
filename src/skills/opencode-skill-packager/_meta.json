@@ -2,5 +2,13 @@
   "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
   "slug": "opencode-skill-packager",
   "version": "1.2.0",
-  "publishedAt": 1778862069538
+  "publishedAt": 1781007819185,
+  "name": "opencode-skill-packager",
+  "description": "将 skill 目录打包为 zip 发布包，自动生成 _meta.json 并验证包内容一致性。",
+  "tags": [
+    "packager",
+    "zip",
+    "archive",
+    "publish"
+  ]
 }
