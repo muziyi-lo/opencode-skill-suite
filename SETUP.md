@@ -24,6 +24,7 @@ pwsh opencode-skill-suite/scripts/deploy-to-runtime.ps1
 | 创建新 skill/agent | 加载 skill `opencode-creator` |
 | 打包分发 | 加载 skill `opencode-skill-packager` |
 | 从 zip 安装 | 加载 skill `opencode-skill-installer` |
+| 搭建新项目骨架 | 加载 skill `scaffold` |
 | 测试 skill/agent | 调用 agent `skill-tester` |
 | 选择最适 agent | 加载 skill `agent-task-switcher` |
 | 配置统一日志 | 加载 skill `logging` |

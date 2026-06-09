@@ -5,17 +5,18 @@
 
 ## 组成
 
-### Skills（9）
+### Skills（10）
 
 | 技能 | 版本 | 用途 |
 |------|------|------|
 | [agent-task-switcher](src/skills/agent-task-switcher/SKILL.md) | 2.0.0 | 动态发现 agent 类型并推荐最适匹配 |
 | [logging](src/skills/logging/SKILL.md) | 1.1.0 | 统一跨项目日志策略 |
 | [opencode-command-manager](src/skills/opencode-command-manager/SKILL.md) | 1.4.0 | 创建、审查和优化自定义命令，支持脚本包装 |
-| [opencode-creator](src/skills/opencode-creator/SKILL.md) | 1.2.0 | 创建高质量 skill 和 agent |
-| [opencode-skill-installer](src/skills/opencode-skill-installer/SKILL.md) | 1.5.0 | 从 zip 安装/卸载技能，自动处理配套 agent |
-| [opencode-skill-packager](src/skills/opencode-skill-packager/SKILL.md) | 1.1.0 | 将 skill 目录打包为 zip 发布包 |
+| [opencode-creator](src/skills/opencode-creator/SKILL.md) | 1.5.0 | 创建高质量 skill 和 agent |
+| [opencode-skill-installer](src/skills/opencode-skill-installer/SKILL.md) | 2.3.0 | 从 zip 安装/卸载技能，自动处理配套 agent |
+| [opencode-skill-packager](src/skills/opencode-skill-packager/SKILL.md) | 1.2.0 | 将 skill 目录打包为 zip 发布包 |
 | [project-manager](src/skills/project-manager/SKILL.md) | 1.0.0 | 扫描、列出和管理多项目工作空间 |
+| [scaffold](src/skills/scaffold/SKILL.md) | 2.0.0 | 为新项目搭建完整 opencode 骨架 |
 | [skill-tdd-creator](src/skills/skill-tdd-creator/SKILL.md) | 1.1.0 | 以 TDD 方式创建和迭代 skill |
 | [skill-tester](src/skills/skill-tester/SKILL.md) | 2.0.0 | skill + agent 结构化测试入口 |
 
@@ -33,12 +34,13 @@ opencode-creator ──→ skill-tdd-creator ──→ opencode-skill-packager
                                                       ↓
                                               opencode-skill-installer
                                                       │
-                                                      ↓
-                                              skill-tester (skill + agent)
-                                                      │
-                                              ┌───────┴───────┐
-                                              ↓               ↓
-                                      agent-task-switcher   logging
+                                                ┌─────┴─────┐
+                                                ↓           ↓
+                                        skill-tester    scaffold
+                                                │
+                                        ┌───────┴───────┐
+                                        ↓               ↓
+                                agent-task-switcher   logging
 ```
 
 ## 目录结构
