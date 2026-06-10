@@ -21,7 +21,7 @@ description: 创建和审查技能/agent 的设计质量，涵盖结构设计、
 1. 确认技能类型 → 选 references/patterns.md 中的对应模式
 2. 写出描述（符合公式，15-25 字）
 3. 构建 SKILL.md（30-50 行，含元数据 + 何时使用 + 核心规则 + 反馈）
-4. 添加必要辅助文件（setup.md / references/）
+4. 添加必要辅助文件（setup.md / scripts/ / references/）
 5. 核对 checklists.md 确保质量
 6. **判断是否注册** — 创建的项目工具链/自身增强技能 → **注册到 `opencode.json`** 设为 `"allow"`；为外部构建的技能（浏览器自动化、第三方集成）→ **不注册**，避免污染主环境
 

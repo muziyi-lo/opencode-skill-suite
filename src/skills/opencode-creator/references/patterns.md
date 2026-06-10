@@ -10,6 +10,7 @@
 skill/
 ├── SKILL.md           # 指令 + 记忆参考
 ├── setup.md           # 集成流程
+├── scripts/           # 辅助脚本（Node.js/Python/Shell）
 ├── references/memory-template.md # 记忆结构
 └── [domain].md        # 领域详情
 ```
@@ -46,6 +47,7 @@ skill/
 skill/
 ├── SKILL.md           # 概述 + 规则
 ├── setup.md           # 极简
+├── scripts/           # 辅助脚本（可选）
 ├── references/memory-template.md # 极简配置
 └── references/
     ├── [topic1].md
