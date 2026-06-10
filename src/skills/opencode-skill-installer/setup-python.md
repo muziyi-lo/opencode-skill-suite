@@ -162,6 +162,11 @@ name = "my-skill"
 
 cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
 cfg.setdefault("skills", {})[name] = "allow"
+# 清除无效的 agents 条目（代理通过 .opencode/agents/*.md 自动发现）
+if "agents" in cfg:
+    removed = cfg.pop("agents")
+    print(f"⚠️ 已移除无效的 agents 条目：{json.dumps(removed)}")
+    print("⚠️ 代理通过 .opencode/agents/*.md 文件自动发现，无需在 opencode.json 中注册")
 json.dump(cfg, open(cfg_path, "w"), indent=2)
 ```
 

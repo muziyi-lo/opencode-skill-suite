@@ -9,58 +9,6 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 
 用户要求安装/查询/卸载技能时触发。
 
-## 数据存储
-
-`.opencode/skills/<name>/`（项目）、`~/.config/opencode/skills/<name>/`（全局）、`.opencode/agents/`（agent）、`.opencode/commands/`（命令，项目级）、`~/.config/opencode/commands/`（命令，全局级）、`.opencode/.tmp/`（临时解压）。
-
-## 平台约定
-
-Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用 Python 命令（详见 `setup-python.md`）。AI 执行前先判断 OS 选读对应文件。
-
-## 脚本辅助
-
-优先调用 `src/install.ps1` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
-
-```powershell
-. .opencode/skills/opencode-skill-installer/src/install.ps1
-```
-
-函数列表详见 `references/quickref.md`。AI 负责用户交互和决策，脚本执行具体操作。
-
-## 前置检查
-
-每次安装前，先依次完成以下 7 项检查，根据结果选择后续分支：
-
-| 步骤 | 检查项 | 命令 |
-|------|--------|------|
-| ① | 源路径是 zip 还是目录？ | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
-| ② | Flat 结构？（SKILL.md 在根） | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
-| ③ | Single/Multi 结构？（子目录含 SKILL.md） | `Test-SkillSource -Path "<src>"` |
-| ④ | 有配套 agents/？ | `Test-SkillSource -Path "<src>"` |
-| ⑤ | 有配套 commands/？ | `Test-SkillSource -Path "<src>"` |
-| ⑥ | 有配套 scripts/？ | `Test-SkillSource -Path "<src>"` |
-| ⑦ | 目标位置已存在同名技能？ | 检查 `.opencode/skills/<name>/` 和 `~/.config/opencode/skills/<name>/` |
-
-#### 安装前置确认
-在执行前置检查之前，先展示安装确认行，让用户在开始前纠正理解偏差：
-
-```
-📌 安装前置确认：
-- 源路径：[xxx.zip]
-- 来源类型：[zip / 目录]
-- 目标位置：[project / global]
-- 操作类型：[安装 / 升级 / 降级 / 重装]
-正确吗？
-```
-
-**决策树：**
-
-```
-源路径
-├─ zip 文件 ──→ 解压到 .opencode/.tmp/ ──→ 检测结构 ──→ 安装（§3a）
-└─ 目录    ──→ 直接检测结构 ──→ 安装（§3b，跳过解压）
-```
-
 ## 核心规则
 
 ### 1. 检测结构
@@ -77,7 +25,7 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 
 #### 版本检测（所有模式的公共前置）
 
-第 ⑥ 步覆盖检测时，若目标已存在同名技能，自动执行版本对比：
+第 ⑦ 步覆盖检测时，若目标已存在同名技能，自动执行版本对比：
 
 1. 读取已安装版 `_meta.json` 的 `version` 字段
 2. 读取新版（临时目录/源目录）`_meta.json` 的 `version` 字段
@@ -232,6 +180,58 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 Remove-Item "$env:USERPROFILE\.config\opencode\skills\opencode-skill-installer\" -Recurse -Force
 # 并清理 opencode.jsonc 中对应条目
 ```
+
+## 前置检查
+
+每次安装前，先依次完成以下 7 项检查，根据结果选择后续分支：
+
+| 步骤 | 检查项 | 命令 |
+|------|--------|------|
+| ① | 源路径是 zip 还是目录？ | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
+| ② | Flat 结构？（SKILL.md 在根） | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
+| ③ | Single/Multi 结构？（子目录含 SKILL.md） | `Test-SkillSource -Path "<src>"` |
+| ④ | 有配套 agents/？ | `Test-SkillSource -Path "<src>"` |
+| ⑤ | 有配套 commands/？ | `Test-SkillSource -Path "<src>"` |
+| ⑥ | 有配套 scripts/？ | `Test-SkillSource -Path "<src>"` |
+| ⑦ | 目标位置已存在同名技能？ | 检查 `.opencode/skills/<name>/` 和 `~/.config/opencode/skills/<name>/` |
+
+#### 安装前置确认
+在执行前置检查之前，先展示安装确认行，让用户在开始前纠正理解偏差：
+
+```
+📌 安装前置确认：
+- 源路径：[xxx.zip]
+- 来源类型：[zip / 目录]
+- 目标位置：[project / global]
+- 操作类型：[安装 / 升级 / 降级 / 重装]
+正确吗？
+```
+
+**决策树：**
+
+```
+源路径
+├─ zip 文件 ──→ 解压到 .opencode/.tmp/ ──→ 检测结构 ──→ 安装（§3a）
+└─ 目录    ──→ 直接检测结构 ──→ 安装（§3b，跳过解压）
+```
+
+## 数据存储
+
+`.opencode/skills/<name>/`（项目）、`~/.config/opencode/skills/<name>/`（全局）、`.opencode/agents/`（agent）、`.opencode/commands/`（命令，项目级）、`~/.config/opencode/commands/`（命令，全局级）、`.opencode/.tmp/`（临时解压）。
+
+## 平台约定
+
+Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用 Python 命令（详见 `setup-python.md`）。AI 执行前先判断 OS 选读对应文件。
+
+## 脚本辅助
+
+优先调用 `src/install.ps1` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
+
+```powershell
+. .opencode/skills/opencode-skill-installer/src/install.ps1
+```
+
+函数列表详见 `references/quickref.md`。AI 负责用户交互和决策，脚本执行具体操作。
 
 ## 权限/配置
 
