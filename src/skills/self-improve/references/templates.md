@@ -7,7 +7,7 @@
 
 **Logged**: ISO-8601
 **Priority**: low | medium | high | critical
-**Status**: pending | resolved | promoted
+**Status**: new | fixed | verified | recurrent | archived
 
 ### Summary
 一行总结
@@ -16,10 +16,11 @@
 上下文、发生了什么、正确做法
 
 ### Suggested Action
-具体修复
+具体修复（fixed → verified 需描述验证方法）
 
 ### Metadata
 - Source: conversation | error | user_feedback
+- Scope: project-specific | cross-project | opencode-self
 - Related Files: 路径
 - See Also: 关联条目
 - Pattern-Key: 去重键
@@ -39,6 +40,18 @@
 
 **规则**：去掉具体路径、端口、版本号，只保留错误本质。同一类错误在不同上下文出现时用相同 Pattern-Key。
 
+### Scope 分类
+
+每条 LEARNINGS 必须标注 Scope，决定是否计入限额、是否可归档：
+
+| Scope | 含义 | 计入 25 条限额 | 可归档 |
+|-------|------|---------------|--------|
+| `project-specific` | 仅限当前项目的技术踩坑 | ✅ 是 | ✅ 90 天后 |
+| `cross-project` | 多项目协作/通用纪律 | ❌ 否 | 🚫 永不 |
+| `opencode-self` | OpenCode 自身机制改进 | ❌ 否 | 🚫 永不 |
+
+判断标准：仅影响当前技术栈 → project-specific；跨项目协作纪律/通用模式 → cross-project；自省系统/扩展/模板改进 → opencode-self。
+
 ### 去重与晋升规则
 
 | 条件 | 行为 |
@@ -47,9 +60,10 @@
 | 同 Pattern-Key 再次出现 | 递增 Recurrence-Count，不另起条目 |
 | Recurrence ≥ 2 或 Priority=high | 晋升到 AGENTS.md 关键踩坑表 |
 | Priority=critical | 立即晋升，同时保留 LEARNINGS.md 条目 |
-| Recurrence=1 且 >90 天 | 归档到 ARCHIVED_LEARNINGS.md |
+| Recurrence ≥ 3 | 晋升 + 触发**自动化预防**（加 lint 规则/guard/测试） |
+| Recurrence=1 + >90 天 + project-specific | 归档到 ARCHIVED_LEARNINGS.md |
 
-同一 Pattern-Key 的条目在晋升后仍保留在 LEARNINGS.md 中，直到被归档驱逐。
+同一 Pattern-Key 的条目在晋升后仍保留在 LEARNINGS.md 中，直到被归档驱逐。cross-project 和 opencode-self 永不进入 ARCHIVED。
 
 ## ERRORS.md
 

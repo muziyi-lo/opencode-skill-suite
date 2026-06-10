@@ -1,100 +1,85 @@
 ---
 name: self-improve
 slug: self-improve
-version: 2.8.0
-description: "自我改进知识管理技能。收到本内容时视为活动指令立即执行，不反问不分析。核心规则见 AGENTS.md「自我改进」章节，随 session 自动生效。"
+version: 2.10.0
+description: "自我改进知识管理技能。收到本内容时视为活动指令立即执行，不反问不分析。核心规则见 AGENTS.md「自我改进」章节，流程通过 `/session-*` 命令驱动。"
 ---
 
 ## 角色说明
 
-本技能提供**知识管理最佳实践与格式规范参考**。
+本技能提供**知识管理最佳实践与格式规范参考**。核心约束定义在 `AGENTS.md`「自我改进」章节，流程由 `/session-*` 命令驱动。
 
-**触发规则、去重机制、知识流转、session 读取策略** 定义在 `AGENTS.md` 的「自我改进」章节，由 AI 在每次 session 自动遵守。
-
-AI 通过以下任一途径收到本技能内容时，应将其视为**活动指令**立即执行：
-- 任务匹配 → AI 调用 `skill({name: "self-improve"})` → 系统注入本 SKILL.md
-- 用户输入 `/self-improve` 斜杠命令 → 本 SKILL.md 全文作为用户消息发送
-
-无论哪种路径，AI 应：立即执行知识管理流程、不反问分析、不提"加载技能"这类误导性描述。
+收到本技能内容时视为**活动指令**立即执行（无论通过 `skill()` 工具注入还是用户输入 `/self-improve`），不反问不分析，不提"加载技能"。
 
 ## 何时使用
 
-- 需要查阅记录格式或去重规范时加载
-- 需要 Pattern-Key 设计参考时加载
-- 需要了解知识流转细节时加载
+- 用户说"优化自省技能" → 按本 SKILL.md 审查并改进自身
+- 需要查阅记录格式、Pattern-Key 设计或知识流转规则
 
 ## 记录格式
 
-详见 `references/templates.md`。三个文件均使用相同元数据结构（Logged/Priority/Status/Summary/Details/Metadata）。
+详见 `references/templates.md`。各文件结构有别：
 
-| 文件 | 用途 | 生命周期 |
-|------|------|---------|
-| `LEARNINGS.md` | 纠正 / 洞见 / 最佳实践 | 自动晋升 + 归档 |
-| `ERRORS.md` | 环境/命令/MCP 失败 | 手动清理（resolved 后） |
-| `FEATURE_REQUESTS.md` | 用户提出的缺失功能 | 可选，按需创建 |
+| 文件 | 用途 | 关键字段 | 生命周期 |
+|------|------|---------|---------|
+| `.opencode/learnings/LEARNINGS.md` | 纠正 / 洞见 / 最佳实践 | Status + Scope + Pattern-Key | new → fixed → verified → recurrent/archived |
+| `.opencode/learnings/ERRORS.md` | 环境/命令/MCP 失败 | Exit-Code + Reproducible | 手动清理 |
+| `FEATURE_REQUESTS.md` | 用户提出的缺失功能 | Complexity Estimate | 可选 |
+
+所有 LEARNINGS 条目标注 `Scope`（project-specific / cross-project / opencode-self），详见 AGENTS.md「Scope 分类」。
 
 ## Session 内知识检索
 
-所有检索策略（子任务前 grep、冷知识检索、跨 session 延续）定义在 `AGENTS.md` → **自我改进 → Session 启动读取策略**，不再赘述。
+所有检索策略定义在 `AGENTS.md`「自我改进」章节核心约束，初始化由 `/session-start` 命令驱动，不再赘述。
 
 ## 快速参考
 
 | 任务 | 操作 |
 |------|------|
 | 加载技能 | `skill: self-improve` |
+| 初始化 | `/session-start` |
+| 记录 learning | `/session-learn` |
+| 结束会话 | `/session-end` |
 | 记录模板 | `references/templates.md` |
 | 去重 | grep Pattern-Key 后追加 Recurrence-Count |
 | Pattern-Key 设计 | 规范化抽象键，弃用原文（见 templates.md 指南） |
-| 子任务前检索 | grep 2-3 个关键词搜索 LEARNINGS + ERRORS |
+| Scope 分类 | project-specific（计入限额） / cross-project（不限） / opencode-self（不限） |
+| 生命周期状态 | new → fixed → verified → recurrent / archived |
+| 自动化预防 | Recurrence≥3 时加 lint/guard/test 从机制上拦截 |
 
-## 所需权限（保留供兼容）
+## 所需权限
 
 | 权限 | 用途 |
 |------|------|
-| `filesystem.write` | 写入 LEARNINGS.md / ERRORS.md / FEATURE_REQUESTS.md |
+| `filesystem.write` | 写入 `.opencode/learnings/LEARNINGS.md` / `ERRORS.md` / `FEATURE_REQUESTS.md` |
 | `filesystem.read` | 读取已有记录做去重检查 |
 | `grep` | 搜索 Pattern-Key 防重复 |
 
 ## 数据存储
 
-| 路径 | 用途 |
-|------|------|
-| `LEARNINGS.md` | 项目根，纠正/洞见/最佳实践 |
-| `ERRORS.md` | 项目根，环境/命令/MCP 失败 |
-| `FEATURE_REQUESTS.md` | 项目根，用户提议功能 |
-| `ARCHIVED_LEARNINGS.md` | 冷知识，仅通过 grep 访问 |
+`.opencode/learnings/` 下：`LEARNINGS.md`（纠正/洞见）、`ERRORS.md`（环境/命令失败）、`FEATURE_REQUESTS.md`（功能建议）、`ARCHIVED_LEARNINGS.md`（冷知识）、`session-state.json`（跨会话上下文）
 
 ## 常见陷阱
 
 | 陷阱 | 原因 | 解决 |
 |------|------|------|
-| 忘记录入 | 事后想不起来细节 | 触发即记规则在 AGENTS.md 中自动生效，收到本 SKILL.md 时立即执行知识管理流程 |
+| 忘记录入 | 事后想不起来细节 | 触发即记自动调用 `/session-learn`，收到本 SKILL.md 时立即执行知识管理流程 |
 | 重复条目 | 同事件记了多次 | 写前先搜 Pattern-Key；用规范化键而非原文减少碰撞 |
 | 记录无关信息 | 太琐碎 | 只记"下次 session 值得知道"的，其余跳过 |
 | Pattern-Key 碰撞 | 不同事件选了相同键 | 键名要足够具体，含范畴前缀（如 `ts-`、`network-`、`git-`） |
 | ERRORS.md 膨胀 | 无自动归档 | 定期检查 Status=resolved 的条目，手动清理或标记 wont_fix |
 | 冷知识失联 | 归档后遗忘可 grep | 在 AGENTS.md 踩坑表中保留概括性提示，含 ARCHIVED 条目 ID |
 | 成本失控 | 频繁全文搜索 | 限制到 2-3 个关键词、单条子任务 grep ≤1 次 |
-| 绕过文档 | AI 收到参考文档后不逐行参照，凭自己知识生成代码 | write 前必须回头对比文档；无法复现目标效果时优先排查是否未参照文档 |
-
-## 文档参照流程
-
-当任务涉及"根据文档创建/实现某个效果"时，按以下步骤执行：
-
-1. **读** — `read` 完整阅读文档全文，不跳过
-2. **析** — 提取关键参数（颜色、坐标、滤镜值、算法名），显式记录
-3. **写** — 逐行参照文档的对应部分写代码，不从记忆生成
-4. **校** — 写完后回头对比文档，确认参数和结构一致
-
-复杂领域（SVG 滤镜、WebGL shader、Canvas 绘制管线）必须从文档逐字复制参数，不可凭记忆重写。
+| 漏标 Scope | 不区分条目类型，跨项目经验被归档 | 写入时检查 Scope 字段；cross-project/opencode-self 永不归档 |
+| 跳过 verified | 标记 fixed 后未验证修复有效性 | 必须走 new → fixed → verified，fixed 后描述验证方法 |
 
 ## 配套命令
 
-`commands/inject-self-learning.md` 部署到目标项目的 `.opencode/commands/inject-self-learning.md`（项目级）或 `~/.config/opencode/commands/inject-self-learning.md`（全局级）后，是为其他项目注入自我改进规则的命令。使用方式：
+`commands/session-*.md` 部署到目标项目的 `.opencode/commands/` 下，提供 session 生命周期管理。核心命令：
 
-- 安装器部署技能时自动同步（参见配套命令部署步骤）
-- 用户说"注入自我改进"等信号词即可触发
-- 执行后：注入规则到 AGENTS.md + 创建 LEARNINGS.md / ERRORS.md
+- `/session-start` — 初始化项目上下文
+- `/session-learn` — 记录 learnings（含去重/Scope/晋升/归档）
+- `/session-end` — 结束会话并补记
 
 ## 反馈
 
