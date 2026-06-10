@@ -29,7 +29,7 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 
 ## 前置检查
 
-每次安装前，先依次完成以下 6 项检查，根据结果选择后续分支：
+每次安装前，先依次完成以下 7 项检查，根据结果选择后续分支：
 
 | 步骤 | 检查项 | 命令 |
 |------|--------|------|
@@ -38,7 +38,8 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 | ③ | Single/Multi 结构？（子目录含 SKILL.md） | `Test-SkillSource -Path "<src>"` |
 | ④ | 有配套 agents/？ | `Test-SkillSource -Path "<src>"` |
 | ⑤ | 有配套 commands/？ | `Test-SkillSource -Path "<src>"` |
-| ⑥ | 目标位置已存在同名技能？ | 检查 `.opencode/skills/<name>/` 和 `~/.config/opencode/skills/<name>/` |
+| ⑥ | 有配套 scripts/？ | `Test-SkillSource -Path "<src>"` |
+| ⑦ | 目标位置已存在同名技能？ | 检查 `.opencode/skills/<name>/` 和 `~/.config/opencode/skills/<name>/` |
 
 #### 安装前置确认
 在执行前置检查之前，先展示安装确认行，让用户在开始前纠正理解偏差：
@@ -99,16 +100,17 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 | 步骤 | 操作 | 用户确认？ | 命令参考 |
 |------|------|-----------|---------|
 | ① | 解压 zip 到 `.opencode/.tmp/` | 否 | `Expand-Archive` 或 `Test-SkillSource` 自动检测 |
-| ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令） | **是 — 信息确认** | `Get-SkillName` / `Get-SkillVersion` |
+| ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令、有无 scripts） | **是 — 信息确认** | `Get-SkillName` / `Get-SkillVersion` |
 | ③ | 询问安装位置（`project` / `global`），默认 `project` | **是 — 位置选择** | — |
 | ④ | 版本检测：目标已存在同名技能？存在则版本对比 + 决策 | **是 — 版本确认+操作选择** | `Compare-SkillVersion` |
-| ⑤ | 复制到对应路径 | 否 | `Copy-SkillToTarget` |
-| ⑥ | 更新 `opencode.json`（项目）或 `opencode.jsonc`（全局），设为 `"allow"`；文件不存在则自动创建 | 否 | `Update-OpencodeConfig` |
-| ⑦ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | `Copy-Item` |
-| ⑧ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | `Deploy-CommandFiles` |
-| ⑨ | **必须询问是否清理源包**（源码真相源目录永久保留，清理仅针对临时解压目录或下载的 zip 包） | **是 — 是否清理？** | 清理顺序：`.opencode/.tmp/` → 源 zip 包 → 源目录（仅非源码真相源的临时源） |
+| ⑤ | 执行源包完整性验证（§7a），不一致则拦截报错 | 否 | 见 §7a 表格 |
+| ⑥ | 复制到对应路径 | 否 | `Copy-SkillToTarget` |
+| ⑦ | 更新 `opencode.json`（项目）或 `opencode.jsonc`（全局），设为 `"allow"`；文件不存在则自动创建 | 否 | `Update-OpencodeConfig` |
+| ⑧ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | `Copy-Item` |
+| ⑨ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | `Deploy-CommandFiles` |
+| ⑩ | **必须询问是否清理源包**（源码真相源目录永久保留，清理仅针对临时解压目录或下载的 zip 包） | **是 — 是否清理？** | 清理顺序：`.opencode/.tmp/` → 源 zip 包 → 源目录（仅非源码真相源的临时源） |
 
-**确认点汇总：** 步骤 ②③④⑦⑧⑨ 共 6 次用户确认，不可跳过。
+**确认点汇总：** 步骤 ②③④⑧⑨⑩ 共 6 次用户确认，不可跳过。
 
 #### 3b. 目录模式
 
@@ -116,14 +118,15 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 
 - **跳过步骤 ①**（无需解压）
 - 检测直接在源目录上进行
-- 步骤 ⑨ 源清理：目录模式下清理整条源目录路径（非 zip 包）；非源码真相源的临时源才清理，永久源码跳过
+- 步骤 ⑩ 源清理：目录模式下清理整条源目录路径（非 zip 包）；非源码真相源的临时源才清理，永久源码跳过
 
 | 步骤 | 与 zip 模式差异 |
 |------|----------------|
 | ① | 不存在，直接进入检测 |
 | ② | 检测路径为源目录本身而非 `.opencode/.tmp/` |
 | ④ | 版本检测读取源目录 `_meta.json`（而非临时解压目录） |
-| ⑨ | 清理源目录而非 zip 包 |
+| ⑤ | 源包一致性验证直接在源目录执行 |
+| ⑩ | 清理源目录而非 zip 包 |
 
 #### 3c. 多技能包
 
@@ -133,9 +136,13 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 2. 让用户选择安装哪些（可多选）
 3. 逐个按 §3a/§3b 流程处理，每个技能独立做覆盖检测
 
-### 4. 配套 Agent 与命令
+### 4. 配套 Agent、命令与脚本
 
 安装目录/解压目录下有 `agents/` 则复制 `.md` 到 `.opencode/agents/`。已存在时询问覆盖。zip 模式在步骤⑦执行，目录模式在步骤⑥后执行。
+
+**⚠️ 严禁向 `opencode.json` 写入 `agents` 字段。** 代理通过 `.opencode/agents/*.md` 文件由插件系统自动发现，无需（且在某些版本中不得）在 `opencode.json` 中注册。向 JSON 写入 `agents` 条目会导致配置文件校验失败，opencode 无法启动。
+
+安装目录/解压目录下有 `scripts/` 则随技能目录整体复制（`Copy-SkillToTarget` 递归复制全部内容），无需单独部署。路径引用使用 `.opencode/skills/<name>/scripts/<file>`。
 
 安装目录/解压目录下有 `commands/` 则复制 `.md` 到对应命令目录：
 - 项目安装 → `.opencode/commands/<文件名>.md`
@@ -165,8 +172,22 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 **注意：** 无法卸载自身。若用户要求卸载 `opencode-skill-installer`，提示手动删除。
 
 ### 7. 验证
-安装后执行验证清单：
+#### 7a. 源包完整性验证（复制前执行）
+在复制技能之前（步骤⑤前），验证源包内部一致性。发现不一致时**拦截安装**，列出差异让用户手动修复源包后再试：
 
+| 检查项 | 方式 |
+|--------|------|
+| `_meta.json version` = SKILL.md frontmatter `version` | 分别读取两个文件的 version 字段，逐字符比对 |
+| `_meta.json slug` = SKILL.md frontmatter `slug` | 分别读取两个文件，比对 slug 字段 |
+| 目录名 = `_meta.json slug` | `(Split-Path -Leaf <SourcePath>) -eq <meta.slug>` |
+
+不一致时输出对比表：
+```
+❌ 版本不一致：_meta.json v2.9.0 vs SKILL.md v2.10.0
+❌ 目录名不匹配：目录 "my-old-name" vs slug "my-new-name"
+```
+
+#### 7b. 安装后验证（复制后执行）
 | 检查项 | 方式 |
 |--------|------|
 | SKILL.md 存在 | `Test-Path "<target>/SKILL.md"` |
@@ -175,10 +196,12 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 | _meta.json 无错 | `Get-SkillVersion -MetaPath "<target>/_meta.json"` |
 | opencode.json 已配置 | `Update-OpencodeConfig -SkillName <name> -Scope project`（无报错） |
 | 配套命令已部署 | 若有 `commands/`，检查对应命令目录下文件存在 |
+| 配套脚本已复制 | 若有 `scripts/`，检查 `"<target>/scripts/"` 存在且非空 |
+| 源包一致性检查通过 | 参考 §7a 结果（复制前已校验，不再重复） |
 
 若发现配置为 `"deny"`，手动改为 `"allow"`。
 
-### 7a. 安装失败分级恢复
+### 7c. 安装失败分级恢复
 
 安装过程中某一步骤失败时，按以下分级路径处理：
 
@@ -244,6 +267,8 @@ Remove-Item "$env:USERPROFILE\.config\opencode\skills\opencode-skill-installer\"
 | 降级操作误覆盖新技能 | 新版有 bug 想回退，却用旧包覆盖 | 降级默认操作为「跳过」，需用户主动确认降级 |
 | 配套命令未部署 | 技能含 `commands/` 但安装时未复制到命令目录 | 安装时检测 `commands/` 并自动部署到对应位置：项目→`.opencode/commands/`，全局→`~/.config/opencode/commands/` |
 | 源目录与安装目录混淆 | 分不清源码真相源和运行时副本的区别 | 源码真相源（如项目的 `Production/skills/<name>/`）是永久目录，`.opencode/skills/<name>/` 是运行时副本。清理仅针对临时目录和 zip 包，永久源码不清理 |
+| _meta.json 与 SKILL.md 版本不一致 | 手动修改 _meta.json 后忘记同步 SKILL.md 的 frontmatter | §7a 源包完整性验证在复制前自动拦截，输出差异表供修复 |
+| 向 opencode.json 写入 agents 条目 | AI 误以为代理需要在 JSON 中注册 | `Update-OpencodeConfig` 自动清理 `agents` 字段；SKILL.md §4 已明确禁止 |
 
 ## 相关技能
 

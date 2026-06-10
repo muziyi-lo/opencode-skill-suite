@@ -11,6 +11,7 @@ function Test-SkillSource {
         SkillDirs    = @()
         HasAgents    = $false
         HasCommands  = $false
+        HasScripts   = $false
     }
 
     $tmpDir = $null
@@ -30,6 +31,7 @@ function Test-SkillSource {
     )
     $result.HasAgents = Test-Path -LiteralPath "$basePath/agents" -PathType Container
     $result.HasCommands = Test-Path -LiteralPath "$basePath/commands" -PathType Container
+    $result.HasScripts = Test-Path -LiteralPath "$basePath/scripts" -PathType Container
 
     if ($tmpDir -and (Test-Path -LiteralPath $tmpDir)) {
         Remove-Item -LiteralPath $tmpDir -Recurse -Force
@@ -202,6 +204,13 @@ function Update-OpencodeConfig {
         $cfg.skills.Remove($SkillName)
     } else {
         $cfg.skills.$SkillName = 'allow'
+    }
+
+    if ($cfg.ContainsKey('agents')) {
+        $removedAgents = $cfg['agents']
+        $cfg.Remove('agents')
+        Write-Warning "已移除 opencode.json 中无效的 agents 条目：$(ConvertTo-Json $removedAgents -Compress)"
+        Write-Warning "代理通过 .opencode/agents/*.md 文件自动发现，无需在 opencode.json 中注册"
     }
 
     $cfg | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $cfgPath
