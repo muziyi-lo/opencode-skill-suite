@@ -103,7 +103,7 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 **安装完成提示**：若技能包含 `commands/` 且安装成功，提示用户该技能提供配套命令，建议使用对应信号词触发。对于 `self-improve` 等依赖命令注入规则到 AGENTS.md 的技能，建议用户运行配套命令以完成完整安装。
 
 ### 5. 查询
-批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装。参考 `setup.md` 和 `src/install.ps1` 中的操作函数。
+批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装。参考 `setup.md` 和 `scripts/install.ps1` 中的操作函数。
 
 ### 6. 卸载
 
@@ -225,10 +225,10 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 
 ## 脚本辅助
 
-优先调用 `src/install.ps1` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
+优先调用 `scripts/install.ps1` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
 
 ```powershell
-. .opencode/skills/opencode-skill-installer/src/install.ps1
+. .opencode/skills/opencode-skill-installer/scripts/install.ps1
 ```
 
 函数列表详见 `references/quickref.md`。AI 负责用户交互和决策，脚本执行具体操作。

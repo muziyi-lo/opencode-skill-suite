@@ -1,4 +1,4 @@
-# opencode-skill-installer/src/install.ps1
+# opencode-skill-installer/scripts/install.ps1
 # 可复用安装函数集 — AI 调用此脚本处理机械操作，AI 负责决策与用户交互
 
 function Test-SkillSource {

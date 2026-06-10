@@ -14,6 +14,6 @@
 | 列出已安装技能 | `Get-InstalledSkills -Scope <project\|global>` |
 | 清理临时目录 | `Clear-TempDirectory` |
 
-> 用法：`. .opencode/skills/opencode-skill-installer/src/install.ps1` 加载所有函数。
+> 用法：`. .opencode/skills/opencode-skill-installer/scripts/install.ps1` 加载所有函数。
 >
 > Linux/macOS/WSL 用户参考 `setup-python.md` 中的 Python 命令。
