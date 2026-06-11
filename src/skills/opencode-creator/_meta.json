@@ -1,10 +1,10 @@
 {
   "ownerId": "kn73vp5rarc3b14rc7wjcw8f8580t5d1",
   "slug": "opencode-creator",
-  "version": "1.5.0",
-  "publishedAt": 1781143896405,
+  "version": "1.5.1",
+  "publishedAt": 1781144476756,
   "name": "opencode-creator",
-  "description": "创建和审查技能/agent 的设计质量，涵盖结构设计、权限配置、安全检查和质量清单核验。",
+  "description": "创建和审查技能/agent 的设计质量，涵盖结构设计、权限配置、安全检查和质量清单核验。审查时必须先输出模式声明和审查范围确认行。",
   "tags": [
     "skill",
     "agent",

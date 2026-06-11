@@ -1,8 +1,8 @@
 ---
 name: opencode-creator
 slug: opencode-creator
-version: 1.5.0
-description: 创建和审查技能/agent 的设计质量，涵盖结构设计、权限配置、安全检查和质量清单核验。
+version: 1.5.1
+description: 创建和审查技能/agent 的设计质量，涵盖结构设计、权限配置、安全检查和质量清单核验。审查时必须先输出模式声明和审查范围确认行。
 ---
 
 ## 何时使用
