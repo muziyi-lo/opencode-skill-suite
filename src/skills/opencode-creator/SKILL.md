@@ -127,4 +127,4 @@ description: 创建和审查技能/agent 的设计质量，涵盖结构设计、
 
 ## 反馈
 
-在 [opencode-skill-suite](https://github.com/anomalyco/opencode-skill-suite) 提交 Issue 或 PR。
+在 [opencode-skill-suite](https://cnb.cool/lbaiyu/opencode-skill-suite) 提交 Issue 或 PR。
