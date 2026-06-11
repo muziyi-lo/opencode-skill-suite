@@ -250,6 +250,55 @@ updateOpencodeConfig(name, 'global', true);
 
 ---
 
+## 常见问题 (FAQ)
+
+### 安装后技能在哪里？
+
+项目安装 → `.opencode/skills/<技能名>/`，全局安装 → `~/.config/opencode/skills/<技能名>/`。
+
+### 安装后 opencode 中不显示？
+
+检查 `.opencode/opencode.json`（项目）或 `~/.config/opencode/opencode.jsonc`（全局）中 `skills.<技能名>` 是否为 `"allow"`。如果缺失，运行 `updateOpencodeConfig(skillName, scope)` 自动补全。
+
+### 项目安装和全局安装有什么区别？
+
+| | 项目安装 | 全局安装 |
+|--|---------|---------|
+| 生效范围 | 仅当前项目 | 所有项目 |
+| 配置位置 | `.opencode/opencode.json` | `~/.config/opencode/opencode.jsonc` |
+| 技能位置 | `.opencode/skills/` | `~/.config/opencode/skills/` |
+| 覆盖优先级 | 高（项目级覆盖全局） | 低 |
+| 适用场景 | 项目专用技能 | 通用工具型技能 |
+
+### 安装失败怎么办？
+
+查看 §7c 安装失败分级恢复表，根据失败步骤选择对应恢复操作：
+
+| 失败场景 | 处理方式 |
+|---------|---------|
+| 解压失败 | 检查 zip 完整性 → 自动重试一次 → 建议重新下载 |
+| 结构检测失败 | 检查源路径是否为合法技能包 → 可手动指定 |
+| 复制失败 | 检查磁盘空间 + 路径可写性 |
+| 配置写失败 | 检查文件权限 → 输出手动配置指引 |
+
+### 如何确认安装成功？
+
+```bash
+node .opencode/skills/opencode-skill-installer/src/install.mjs verify-install --name <技能名> --scope <project|global>
+```
+
+输出 `{ "pass": true, ... }` 即安装正确。
+
+### 如何更新已安装的技能？
+
+重新运行安装流程，传入新版 zip 或目录。安装器会自动检测版本差异，展示升级/降级/重装选项。
+
+### 卸载后配置残留怎么办？
+
+`updateOpencodeConfig(skillName, scope, true)` 会清理 `opencode.json[c]` 中的对应条目。
+
+---
+
 ## 验证
 
 ### 检查命名合法性

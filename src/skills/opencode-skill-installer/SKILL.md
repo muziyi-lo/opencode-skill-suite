@@ -1,7 +1,7 @@
 ---
 name: opencode-skill-installer
 slug: opencode-skill-installer
-version: 2.4.1
+version: 2.5.0
 description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能到 OpenCode，支持版本对比，项目与全局两种路径。关键步骤必须用户确认后才能执行。
 ---
 
