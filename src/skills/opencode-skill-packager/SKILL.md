@@ -48,4 +48,4 @@ AI 负责路径参数和用户交互，脚本执行具体操作。
 
 ## 反馈
 
-在 [opencode-skill-suite](https://github.com/anomalyco/opencode-skill-suite) 提交 Issue 或 PR。
+在 [opencode-skill-suite](https://cnb.cool/lbaiyu/opencode-skill-suite) 提交 Issue 或 PR。
