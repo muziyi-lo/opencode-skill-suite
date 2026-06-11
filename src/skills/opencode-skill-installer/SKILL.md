@@ -288,4 +288,4 @@ node src/install.mjs test-skill-source --path <path>
 
 ## 反馈
 
-在 [opencode-skill-suite](https://github.com/anomalyco/opencode-skill-suite) 提交 Issue 或 PR。
+在 [opencode-skill-suite](https://cnb.cool/lbaiyu/opencode-skill-suite) 提交 Issue 或 PR。
