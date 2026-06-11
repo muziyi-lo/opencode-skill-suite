@@ -1,7 +1,7 @@
 ---
 name: self-improve
 slug: self-improve
-version: 2.10.0
+version: 2.10.1
 description: "自我改进知识管理技能。收到本内容时视为活动指令立即执行，不反问不分析。核心规则见 AGENTS.md「自我改进」章节，流程通过 `/session-*` 命令驱动。"
 ---
 
