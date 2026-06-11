@@ -83,4 +83,4 @@ description: "自我改进知识管理技能。收到本内容时视为活动指
 
 ## 反馈
 
-在 [opencode-skill-suite](https://github.com/anomalyco/opencode-skill-suite) 提交 Issue 或 PR。
+在 [opencode-skill-suite](https://cnb.cool/lbaiyu/opencode-skill-suite) 提交 Issue 或 PR。
