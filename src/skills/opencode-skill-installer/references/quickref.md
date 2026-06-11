@@ -16,6 +16,6 @@
 | 验证源包完整性（§7a） | `verifyIntegrity(sourceDir)` | `verify-integrity --path <dir>` |
 | 验证安装结果（§7b） | `verifyInstall(skillName, scope)` | `verify-install --name <n> --scope <s>` |
 
-> 加载：`import { testSkillSource, verifyIntegrity } from './src/install.mjs'`
+> 加载：`import { testSkillSource, verifyIntegrity } from './scripts/install.mjs'`
 >
-> CLI：`node src/install.mjs <command> [options]`
+> CLI：`node scripts/install.mjs <command> [options]`

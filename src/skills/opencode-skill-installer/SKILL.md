@@ -1,7 +1,7 @@
 ---
 name: opencode-skill-installer
 slug: opencode-skill-installer
-version: 2.5.0
+version: 2.5.1
 description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能到 OpenCode，支持版本对比，项目与全局两种路径。关键步骤必须用户确认后才能执行。
 ---
 
@@ -90,7 +90,7 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 
 **⚠️ 严禁向 `opencode.json` 写入 `agents` 字段。** 代理通过 `.opencode/agents/*.md` 文件由插件系统自动发现，无需（且在某些版本中不得）在 `opencode.json` 中注册。向 JSON 写入 `agents` 条目会导致配置文件校验失败，opencode 无法启动。
 
-安装目录/解压目录下有 `scripts/` 则随技能目录整体复制（`Copy-SkillToTarget` 递归复制全部内容），无需单独部署。路径引用使用 `.opencode/skills/<name>/scripts/<file>`。
+安装目录/解压目录下有 `scripts/` 则随技能目录整体复制（`copySkillToTarget` 递归复制全部内容），无需单独部署。路径引用使用 `.opencode/skills/<name>/scripts/<file>`。
 
 安装目录/解压目录下有 `commands/` 则复制 `.md` 到对应命令目录：
 - 项目安装 → `.opencode/commands/<文件名>.md`
@@ -103,7 +103,7 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 **安装完成提示**：若技能包含 `commands/` 且安装成功，提示用户该技能提供配套命令，建议使用对应信号词触发。对于 `self-improve` 等依赖命令注入规则到 AGENTS.md 的技能，建议用户运行配套命令以完成完整安装。
 
 ### 5. 查询
-批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装。参考 `setup.md` 和 `src/install.mjs` 中的操作函数。
+批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装。参考 `setup.md` 和 `scripts/install.mjs` 中的操作函数。
 
 ### 6. 卸载
 
@@ -125,10 +125,10 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 
 ```bash
 # §7a 源包完整性验证
-node .opencode/skills/opencode-skill-installer/src/install.mjs verify-integrity --path <sourceDir>
+node .opencode/skills/opencode-skill-installer/scripts/install.mjs verify-integrity --path <sourceDir>
 
 # §7b 安装后验证
-node .opencode/skills/opencode-skill-installer/src/install.mjs verify-install --name <skillName> --scope <project|global>
+node .opencode/skills/opencode-skill-installer/scripts/install.mjs verify-install --name <skillName> --scope <project|global>
 ```
 
 输出 JSON `{ pass, checks: [{ name, pass, expected?, actual }] }`。`pass: false` 表示检查未通过。
@@ -231,15 +231,15 @@ node .opencode/skills/opencode-skill-installer/src/install.mjs verify-install --
 
 ## 脚本辅助
 
-优先调用 `src/install.mjs` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
+优先调用 `scripts/install.mjs` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
 
 ```js
-import { testSkillSource, getSkillName } from './src/install.mjs';
+import { testSkillSource, getSkillName } from './scripts/install.mjs';
 ```
 
 或通过 CLI 调用：
 ```bash
-node src/install.mjs test-skill-source --path <path>
+node scripts/install.mjs test-skill-source --path <path>
 ```
 
 函数列表详见 `references/quickref.md`。AI 负责用户交互和决策，脚本执行具体操作。

@@ -8,14 +8,14 @@
 
 ## 环境说明
 
-所有操作通过 `src/install.mjs` 完成。它既可作 Node.js 模块 `import`，也可作 CLI 直接执行：
+所有操作通过 `scripts/install.mjs` 完成。它既可作 Node.js 模块 `import`，也可作 CLI 直接执行：
 
 ```js
-import { testSkillSource, getSkillName } from './src/install.mjs';
+import { testSkillSource, getSkillName } from './scripts/install.mjs';
 ```
 
 ```bash
-node src/install.mjs test-skill-source --path <path>
+node scripts/install.mjs test-skill-source --path <path>
 ```
 
 ## 平台路径对照
@@ -51,7 +51,7 @@ execSync('tar xf path/to/skills.zip -C .opencode/.tmp');
 ### 检测 zip 结构
 
 ```js
-import { testSkillSource } from './src/install.mjs';
+import { testSkillSource } from './scripts/install.mjs';
 
 const result = testSkillSource('.opencode/.tmp');
 // → { isFlat, skillDirs, hasAgents, hasCommands, hasScripts }
@@ -167,7 +167,7 @@ for (const file of cmdFiles) {
 ### 修改或创建 opencode.json / opencode.jsonc
 
 ```js
-import { updateOpencodeConfig } from './src/install.mjs';
+import { updateOpencodeConfig } from './scripts/install.mjs';
 
 // 安装
 updateOpencodeConfig('my-skill', 'project');
@@ -181,7 +181,7 @@ updateOpencodeConfig('my-skill', 'project', true);
 ### 读取版本（安装版 vs 新版）
 
 ```js
-import { getSkillVersion, compareSkillVersion } from './src/install.mjs';
+import { getSkillVersion, compareSkillVersion } from './scripts/install.mjs';
 
 const installedVersion = getSkillVersion('.opencode/skills/<name>/_meta.json');
 const newVersion = getSkillVersion('.opencode/.tmp/_meta.json');
@@ -201,7 +201,7 @@ console.log(labels[result] ?? '📦 覆盖');
 ### 清理临时目录
 
 ```js
-import { clearTempDirectory } from './src/install.mjs';
+import { clearTempDirectory } from './scripts/install.mjs';
 clearTempDirectory();
 ```
 
@@ -210,7 +210,7 @@ clearTempDirectory();
 ### 列出已安装技能
 
 ```js
-import { getInstalledSkills } from './src/install.mjs';
+import { getInstalledSkills } from './scripts/install.mjs';
 
 console.log('项目:', getInstalledSkills('project'));
 console.log('全局:', getInstalledSkills('global'));
@@ -221,7 +221,7 @@ console.log('全局:', getInstalledSkills('global'));
 ### 卸载技能（目录 + opencode.json / opencode.jsonc 清理）
 
 ```js
-import { removeSkillDirectory, updateOpencodeConfig } from './src/install.mjs';
+import { removeSkillDirectory, updateOpencodeConfig } from './scripts/install.mjs';
 
 const name = 'memory-tiering';
 
@@ -284,7 +284,7 @@ updateOpencodeConfig(name, 'global', true);
 ### 如何确认安装成功？
 
 ```bash
-node .opencode/skills/opencode-skill-installer/src/install.mjs verify-install --name <技能名> --scope <project|global>
+node .opencode/skills/opencode-skill-installer/scripts/install.mjs verify-install --name <技能名> --scope <project|global>
 ```
 
 输出 `{ "pass": true, ... }` 即安装正确。
