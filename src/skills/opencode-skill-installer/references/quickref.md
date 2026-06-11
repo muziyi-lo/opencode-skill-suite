@@ -1,19 +1,21 @@
 # 命令速查
 
-| 操作 | 方式 |
-|------|------|
-| 检测源结构（zip/flat/multi/agent/命令/scripts） | `Test-SkillSource -Path <path>` |
-| 提取并规范技能名 | `Get-SkillName -SourceDir <dir> -ZipName <zip> -FrontmatterName <name>` |
-| 读取版本 | `Get-SkillVersion -MetaPath <path>` |
-| 版本对比 | `Compare-SkillVersion -InstalledVersion <v1> -NewVersion <v2>` |
-| 复制技能到目标 | `Copy-SkillToTarget -SourcePath <src> -TargetBase <base> -SkillName <name>` |
-| 部署命令文件 | `Deploy-CommandFiles -SourceCommandsDir <dir> -Scope <project\|global>` |
-| 清理已部署命令 | `Remove-DeployedCommands -CommandNames <names[]> -Scope <project\|global>` |
-| 更新 opencode.json[c]（自动清理无效的 agents 条目） | `Update-OpencodeConfig -SkillName <name> -Scope <project\|global> [-Remove]` |
-| 卸载技能目录 | `Remove-SkillDirectory -SkillName <name> -Scope <project\|global>` |
-| 列出已安装技能 | `Get-InstalledSkills -Scope <project\|global>` |
-| 清理临时目录 | `Clear-TempDirectory` |
+| 操作 | 函数 | CLI |
+|------|------|-----|
+| 检测源结构（zip/flat/multi/agent/命令/scripts） | `testSkillSource(path)` | `test-skill-source --path <p>` |
+| 提取并规范技能名 | `getSkillName(sourceDir, zipName, frontmatterName)` | `get-skill-name --dir <d>` |
+| 读取版本 | `getSkillVersion(metaPath)` | `get-skill-version --path <p>` |
+| 版本对比 | `compareSkillVersion(v1, v2)` | `compare-version --v1 <a> --v2 <b>` |
+| 复制技能到目标 | `copySkillToTarget(sourcePath, targetBase, skillName)` | — |
+| 部署命令文件 | `deployCommandFiles(sourceCommandsDir, scope)` | — |
+| 清理已部署命令 | `removeDeployedCommands(commandNames, scope)` | — |
+| 更新 opencode.json[c]（自动清理无效条目） | `updateOpencodeConfig(skillName, scope, remove?)` | — |
+| 卸载技能目录 | `removeSkillDirectory(skillName, scope)` | — |
+| 列出已安装技能 | `getInstalledSkills(scope)` | `get-installed --scope <s>` |
+| 清理临时目录 | `clearTempDirectory()` | `clear-temp` |
+| 验证源包完整性（§7a） | `verifyIntegrity(sourceDir)` | `verify-integrity --path <dir>` |
+| 验证安装结果（§7b） | `verifyInstall(skillName, scope)` | `verify-install --name <n> --scope <s>` |
 
-> 用法：`. .opencode/skills/opencode-skill-installer/scripts/install.ps1` 加载所有函数。
+> 加载：`import { testSkillSource, verifyIntegrity } from './src/install.mjs'`
 >
-> Linux/macOS/WSL 用户参考 `setup-python.md` 中的 Python 命令。
+> CLI：`node src/install.mjs <command> [options]`

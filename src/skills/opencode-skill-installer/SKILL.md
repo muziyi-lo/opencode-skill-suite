@@ -1,7 +1,7 @@
 ---
 name: opencode-skill-installer
 slug: opencode-skill-installer
-version: 2.3.0
+version: 2.4.1
 description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能到 OpenCode，支持版本对比，项目与全局两种路径。关键步骤必须用户确认后才能执行。
 ---
 
@@ -13,11 +13,11 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 
 ### 1. 检测结构
 三种结构：**Flat**（SKILL.md 在根）、**Single**（一个子目录含 SKILL.md）、**Multi**（多个子目录各含 SKILL.md）。同时检测 `agents/` 和 `commands/`。
-优先调用 `Test-SkillSource -Path "<path>"` 一次性获取所有信息。
+优先调用 `testSkillSource(path)` 一次性获取所有信息。
 
 ### 2. 技能名提取与修正
 5 层回退：`_meta.json slug` → 解压/源目录名（裁剪版本/hash 后缀）→ zip 文件名 / 源目录父目录名 → frontmatter `name:` → H1 标题（`# 标题`）。提取后校验，必须符合 `^[a-z0-9]+(-[a-z0-9]+)*$`。大写转小写，空格替换为连字符。若 SKILL.md 有 frontmatter 则 `name` 与最终目录名不一致时自动更新；若无 frontmatter 则不修改文件。
-优先调用 `Get-SkillName -SourceDir <dir> -ZipName <zip> -FrontmatterName <name>` 提取名称。
+优先调用 `getSkillName(sourceDir, zipName, frontmatterName)` 提取名称。
 
 ### 3. 安装
 
@@ -41,21 +41,21 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 
 无 `_meta.json` 或 `version` 字段时回退为简单「覆盖 / 跳过」选择。
 
-优先调用 `Compare-SkillVersion -InstalledVersion <v1> -NewVersion <v2>` 进行版本对比。
+优先调用 `compareSkillVersion(v1, v2)` 进行版本对比。
 
 #### 3a. zip 模式
 
 | 步骤 | 操作 | 用户确认？ | 命令参考 |
 |------|------|-----------|---------|
-| ① | 解压 zip 到 `.opencode/.tmp/` | 否 | `Expand-Archive` 或 `Test-SkillSource` 自动检测 |
-| ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令、有无 scripts） | **是 — 信息确认** | `Get-SkillName` / `Get-SkillVersion` |
+| ① | 解压 zip 到 `.opencode/.tmp/` | 否 | `7z x` / `tar xf` 或 `testSkillSource(path)` 自动检测 |
+| ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令、有无 scripts） | **是 — 信息确认** | `getSkillName()` / `getSkillVersion()` |
 | ③ | 询问安装位置（`project` / `global`），默认 `project` | **是 — 位置选择** | — |
-| ④ | 版本检测：目标已存在同名技能？存在则版本对比 + 决策 | **是 — 版本确认+操作选择** | `Compare-SkillVersion` |
+| ④ | 版本检测：目标已存在同名技能？存在则版本对比 + 决策 | **是 — 版本确认+操作选择** | `compareSkillVersion()` |
 | ⑤ | 执行源包完整性验证（§7a），不一致则拦截报错 | 否 | 见 §7a 表格 |
-| ⑥ | 复制到对应路径 | 否 | `Copy-SkillToTarget` |
-| ⑦ | 更新 `opencode.json`（项目）或 `opencode.jsonc`（全局），设为 `"allow"`；文件不存在则自动创建 | 否 | `Update-OpencodeConfig` |
-| ⑧ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | `Copy-Item` |
-| ⑨ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | `Deploy-CommandFiles` |
+| ⑥ | 复制到对应路径 | 否 | `copySkillToTarget()` |
+| ⑦ | 更新 `opencode.json`（项目）或 `opencode.jsonc`（全局），设为 `"allow"`；文件不存在则自动创建 | 否 | `updateOpencodeConfig()` |
+| ⑧ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | `fs.cpSync()` |
+| ⑨ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | `deployCommandFiles()` |
 | ⑩ | **必须询问是否清理源包**（源码真相源目录永久保留，清理仅针对临时解压目录或下载的 zip 包） | **是 — 是否清理？** | 清理顺序：`.opencode/.tmp/` → 源 zip 包 → 源目录（仅非源码真相源的临时源） |
 
 **确认点汇总：** 步骤 ②③④⑧⑨⑩ 共 6 次用户确认，不可跳过。
@@ -103,7 +103,7 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 **安装完成提示**：若技能包含 `commands/` 且安装成功，提示用户该技能提供配套命令，建议使用对应信号词触发。对于 `self-improve` 等依赖命令注入规则到 AGENTS.md 的技能，建议用户运行配套命令以完成完整安装。
 
 ### 5. 查询
-批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装。参考 `setup.md` 和 `scripts/install.ps1` 中的操作函数。
+批量扫描 `*.zip` 或预览单个 zip。检测结构、读取 frontmatter、展示结果后询问安装。参考 `setup.md` 和 `src/install.mjs` 中的操作函数。
 
 ### 6. 卸载
 
@@ -120,31 +120,45 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 **注意：** 无法卸载自身。若用户要求卸载 `opencode-skill-installer`，提示手动删除。
 
 ### 7. 验证
+
+两个验证步骤均有专用 CLI 入口，避免内联 JS 的 PowerShell 转义问题：
+
+```bash
+# §7a 源包完整性验证
+node .opencode/skills/opencode-skill-installer/src/install.mjs verify-integrity --path <sourceDir>
+
+# §7b 安装后验证
+node .opencode/skills/opencode-skill-installer/src/install.mjs verify-install --name <skillName> --scope <project|global>
+```
+
+输出 JSON `{ pass, checks: [{ name, pass, expected?, actual }] }`。`pass: false` 表示检查未通过。
+
 #### 7a. 源包完整性验证（复制前执行）
 在复制技能之前（步骤⑤前），验证源包内部一致性。发现不一致时**拦截安装**，列出差异让用户手动修复源包后再试：
 
-| 检查项 | 方式 |
+| 检查项 | 说明 |
 |--------|------|
-| `_meta.json version` = SKILL.md frontmatter `version` | 分别读取两个文件的 version 字段，逐字符比对 |
-| `_meta.json slug` = SKILL.md frontmatter `slug` | 分别读取两个文件，比对 slug 字段 |
-| 目录名 = `_meta.json slug` | `(Split-Path -Leaf <SourcePath>) -eq <meta.slug>` |
+| `_meta.json version` = SKILL.md frontmatter `version` | 逐字符比对 |
+| `_meta.json slug` = SKILL.md frontmatter `slug` | 对比 slug 字段 |
+| 目录名 = `_meta.json slug` | `path.basename(sourcePath) === meta.slug` |
 
-不一致时输出对比表：
-```
-❌ 版本不一致：_meta.json v2.9.0 vs SKILL.md v2.10.0
-❌ 目录名不匹配：目录 "my-old-name" vs slug "my-new-name"
+输出示例：
+```json
+{ "pass": false, "checks": [
+  { "name": "version 一致", "pass": false, "actual": "❌ _meta.json v2.9.0 vs SKILL.md v2.10.0" },
+  { "name": "目录名匹配 slug", "pass": false, "actual": "❌ 目录 \"my-old-name\" vs slug \"my-new-name\"" }
+]}
 ```
 
 #### 7b. 安装后验证（复制后执行）
-| 检查项 | 方式 |
+| 检查项 | 说明 |
 |--------|------|
-| SKILL.md 存在 | `Test-Path "<target>/SKILL.md"` |
-| frontmatter name 或 H1 标题可解析 | `Get-SkillName -SourceDir <target>` |
-| 命名合法 | `Get-SkillName` 返回值匹配 `^[a-z0-9]+(-[a-z0-9]+)*$` |
-| _meta.json 无错 | `Get-SkillVersion -MetaPath "<target>/_meta.json"` |
-| opencode.json 已配置 | `Update-OpencodeConfig -SkillName <name> -Scope project`（无报错） |
-| 配套命令已部署 | 若有 `commands/`，检查对应命令目录下文件存在 |
-| 配套脚本已复制 | 若有 `scripts/`，检查 `"<target>/scripts/"` 存在且非空 |
+| SKILL.md 存在 | 文件必须存在 |
+| 命名合法 | `getSkillName()` 返回值匹配 `^[a-z0-9]+(-[a-z0-9]+)*$` |
+| _meta.json 可读 | 存在则必须可 JSON 解析 |
+| opencode.json 已配置 | `skills.<name> === "allow"` |
+| 配套命令已部署 | 若有 `commands/`，全部已复制到命令目录 |
+| 配套脚本已复制 | 若有 `scripts/`，目录非空 |
 | 源包一致性检查通过 | 参考 §7a 结果（复制前已校验，不再重复） |
 
 若发现配置为 `"deny"`，手动改为 `"allow"`。
@@ -175,11 +189,7 @@ description: 从本地 zip 包或源目录安装/升级/降级/重装 AI 技能�
 | ⑤ | 执行安装（§3a/§3b），跳过清理步骤（用户提供的源路径不应自动清理） |
 | ⑥ | 安装完成后，**提示用户重启 opencode 会话** 使新配置生效 |
 
-**卸载自身：** 不受支持。用户需手动执行：
-```powershell
-Remove-Item "$env:USERPROFILE\.config\opencode\skills\opencode-skill-installer\" -Recurse -Force
-# 并清理 opencode.jsonc 中对应条目
-```
+**卸载自身：** 不受支持。用户需手动删除目录并清理配置。
 
 ## 前置检查
 
@@ -187,12 +197,12 @@ Remove-Item "$env:USERPROFILE\.config\opencode\skills\opencode-skill-installer\"
 
 | 步骤 | 检查项 | 命令 |
 |------|--------|------|
-| ① | 源路径是 zip 还是目录？ | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
-| ② | Flat 结构？（SKILL.md 在根） | `Test-SkillSource -Path "<src>"` 或 `Test-Path` |
-| ③ | Single/Multi 结构？（子目录含 SKILL.md） | `Test-SkillSource -Path "<src>"` |
-| ④ | 有配套 agents/？ | `Test-SkillSource -Path "<src>"` |
-| ⑤ | 有配套 commands/？ | `Test-SkillSource -Path "<src>"` |
-| ⑥ | 有配套 scripts/？ | `Test-SkillSource -Path "<src>"` |
+| ① | 源路径是 zip 还是目录？ | `testSkillSource(path)` 或 `fs.existsSync()` |
+| ② | Flat 结构？（SKILL.md 在根） | `testSkillSource(path)` |
+| ③ | Single/Multi 结构？（子目录含 SKILL.md） | `testSkillSource(path)` |
+| ④ | 有配套 agents/？ | `testSkillSource(path)` |
+| ⑤ | 有配套 commands/？ | `testSkillSource(path)` |
+| ⑥ | 有配套 scripts/？ | `testSkillSource(path)` |
 | ⑦ | 目标位置已存在同名技能？ | 检查 `.opencode/skills/<name>/` 和 `~/.config/opencode/skills/<name>/` |
 
 #### 安装前置确认
@@ -219,16 +229,17 @@ Remove-Item "$env:USERPROFILE\.config\opencode\skills\opencode-skill-installer\"
 
 `.opencode/skills/<name>/`（项目）、`~/.config/opencode/skills/<name>/`（全局）、`.opencode/agents/`（agent）、`.opencode/commands/`（命令，项目级）、`~/.config/opencode/commands/`（命令，全局级）、`.opencode/.tmp/`（临时解压）。
 
-## 平台约定
-
-Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用 Python 命令（详见 `setup-python.md`）。AI 执行前先判断 OS 选读对应文件。
-
 ## 脚本辅助
 
-优先调用 `scripts/install.ps1` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
+优先调用 `src/install.mjs` 中的函数完成机械操作（检测、命名提取、版本对比、复制、配置更新等），避免手动造命令。加载方式：
 
-```powershell
-. .opencode/skills/opencode-skill-installer/scripts/install.ps1
+```js
+import { testSkillSource, getSkillName } from './src/install.mjs';
+```
+
+或通过 CLI 调用：
+```bash
+node src/install.mjs test-skill-source --path <path>
 ```
 
 函数列表详见 `references/quickref.md`。AI 负责用户交互和决策，脚本执行具体操作。
@@ -238,7 +249,7 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 | 权限 | 值 | 说明 |
 |------|----|------|
 | `skills.io` | `allow` | 读写 `.opencode/skills/`、`.opencode/agents/`、`.opencode/commands/`、`.opencode/.tmp/` |
-| `bash` | `allow` | 执行 PowerShell/Python 命令操作文件系统 |
+| `bash` | `allow` | 执行 Node.js 脚本和系统命令操作文件系统 |
 | `write` | `allow` | 创建/更新/删除技能目录和配置文件 |
 | `read` | `allow` | 读取 zip 包和已安装技能，无需确认 |
 
@@ -277,4 +288,4 @@ Windows 使用 PowerShell 命令（详见 `setup.md`），Linux/macOS/WSL 使用
 
 ## 反馈
 
-在项目仓库提交 Issue 或 PR。
+在 [opencode-skill-suite](https://github.com/anomalyco/opencode-skill-suite) 提交 Issue 或 PR。
