@@ -14,6 +14,7 @@
 - [ ] **`description` 是否包含关键行为约束？**（description 在 available_agents 列表中可见，是子代理调用的首要信息源）
 - [ ] **本技能是项目工具链/自身增强，还是为外部构建？** 工具链 → 注册到 `opencode.json`；外部技能 → 不注册，避免污染主环境
 - [ ] **是否有面向用户的 FAQ/Q&A？**（SKILL.md 是 AI 系统提示，其中的"常见陷阱"表给 AI 看；用户遇到问题需要 FAQ 放在 `setup.md` 或独立文档中）
+- [ ] **修改后是否同步更新了版本号？** `_meta.json` 和 SKILL.md frontmatter 均需更新，不一致会被 installer §7a 拦截
 
 ## 安全检查清单
 
