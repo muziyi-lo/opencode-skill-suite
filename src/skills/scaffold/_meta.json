@@ -1,10 +1,15 @@
 {
-  "ownerId": "",
   "slug": "scaffold",
-  "version": "2.0.0",
-  "publishedAt": 1779667200000,
+  "version": "2.9.0",
+  "publishedAt": 1781233150962,
   "name": "scaffold",
   "displayName": "项目骨架",
-  "description": "为新项目搭建完整 opencode 骨架：git init + AGENTS.md + skill-installer + self-improve + session 命令体系。",
-  "tags": ["scaffold", "init", "bootstrap", "utility"]
+  "description": "初始化、配置和部署 OpenCode 项目骨架，支持 git 仓库、技能注册和知识管理体系。",
+  "tags": [
+    "scaffold",
+    "init",
+    "bootstrap",
+    "utility"
+  ],
+  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp"
 }
