@@ -1,0 +1,10 @@
+{
+  "name": "doc-importer-scripts",
+  "private": true,
+  "dependencies": {
+    "mammoth": "latest",
+    "xlsx": "latest",
+    "pdfjs-dist": "latest",
+    "fflate": "latest"
+  }
+}

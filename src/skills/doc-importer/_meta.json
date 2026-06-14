@@ -1,0 +1,14 @@
+{
+  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
+  "slug": "doc-importer",
+  "version": "0.3.1",
+  "publishedAt": 1781182983469,
+  "name": "doc-importer",
+  "description": "从网页、PDF、API、本地文件和剪贴板采集内容，转换为带 UUID 元数据的 markdown 文档，自动注入来源追踪。",
+  "tags": [
+    "import",
+    "convert",
+    "document",
+    "web"
+  ]
+}
