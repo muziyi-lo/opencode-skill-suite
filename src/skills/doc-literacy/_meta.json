@@ -1,0 +1,14 @@
+{
+  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
+  "slug": "doc-literacy",
+  "version": "0.1.0",
+  "publishedAt": 1781178943121,
+  "name": "doc-literacy",
+  "description": "读写结构化文档，通过头部元数据管理文档间双链，支持逐步阅读和元数据快速查找。",
+  "tags": [
+    "document",
+    "metadata",
+    "reading",
+    "writing"
+  ]
+}
