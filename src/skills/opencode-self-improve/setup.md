@@ -1,8 +1,8 @@
-# self-improve 使用指南
+# opencode-self-improve 使用指南
 
 ## 这是什么？
 
-self-improve 是 OpenCode 的知识管理技能。自动记录会话中的踩坑、纠正和洞见，去重归档，持续沉淀为团队知识库。
+opencode-self-improve 是 OpenCode 的知识管理技能。自动记录会话中的踩坑、纠正和洞见，去重归档，持续沉淀为团队知识库。
 
 ## 快速开始
 
@@ -12,6 +12,7 @@ self-improve 是 OpenCode 的知识管理技能。自动记录会话中的踩坑
 |------|------|
 | `/session-start` | 初始化当前工作区，检查上下文 |
 | `/session-learn` | 手动触发记录本次会话的 learnings |
+| `/session-diagnose` | 诊断历史会话思维链断裂点 |
 | `/session-end` | 结束会话，自动补记未记录的内容 |
 
 ## 常见问题

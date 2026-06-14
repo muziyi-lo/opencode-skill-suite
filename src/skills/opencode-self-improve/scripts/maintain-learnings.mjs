@@ -102,7 +102,19 @@ function checkAutomation(entries) {
 
 function checkQuota(entries) {
   const ps = entries.filter(e => e.scope === 'project-specific');
-  return { count: ps.length, overLimit: ps.length > 25, items: ps };
+  const psOverLimit = ps.length > 25;
+
+  const now = Date.now();
+  const DAY = 86400000;
+  const stale = entries.filter(e => {
+    if (e.priority === 'high' || e.recurrence >= 2) return false;
+    if (e.status !== 'fixed' && e.status !== 'verified') return false;
+    const logged = e.header.Logged ? new Date(e.header.Logged).getTime() : 0;
+    if (!logged) return false;
+    return (now - logged) > 30 * DAY;
+  });
+
+  return { count: ps.length, overLimit: psOverLimit, items: ps, staleCount: stale.length, staleItems: stale };
 }
 
 function loadAgentsCoreConstraints(content) {
@@ -118,16 +130,35 @@ function loadAgentsCoreConstraints(content) {
   return constraints;
 }
 
-function coverageMap() {
+function scanCoveredPatternKeys() {
+  const files = [
+    AGENTS,
+    path.join(ROOT, '.opencode/skills/opencode-self-improve/SKILL.md'),
+    path.join(ROOT, '.opencode/skills/opencode-creator/SKILL.md'),
+    path.join(ROOT, '.opencode/skills/opencode-skill-installer/SKILL.md'),
+    path.join(ROOT, '.opencode/skills/opencode-skill-packager/SKILL.md'),
+    path.join(ROOT, '.opencode/skills/scaffold/SKILL.md'),
+    path.join(ROOT, '.opencode/skills/doc-importer/SKILL.md'),
+    path.join(ROOT, '.opencode/skills/doc-literacy/SKILL.md'),
+  ];
+  const keys = new Set();
+  const pkRe = /Pattern-Key:\s*(\S+)/g;
+  const lrnRe = /LRN-\d{8}-\d{3}/g;
+  for (const fp of files) {
+    if (!fs.existsSync(fp)) continue;
+    const content = fs.readFileSync(fp, 'utf-8').replace(/\r\n/g, '\n');
+    let m;
+    while ((m = pkRe.exec(content)) !== null) keys.add(m[1]);
+    while ((m = lrnRe.exec(content)) !== null) keys.add(m[0]);
+  }
+  return keys;
+}
+
+function checkCoverage(promoteEntries, coveredKeys) {
   return {
-    '斜杠命令': ['skill-slash-command', 'LRN-20260605-002', 'LRN-20260605-004'],
-    '文档参照': ['ai-ignore-doc-referencing'],
-    '何时使用即规则': ['when-to-use-is-rule'],
-    '破坏确认': ['skill-sync-direction', 'scaffold-path-confirmation'],
-    '数据展示': ['data-presentation-table', 'tui-session-commands-both-types'],
-    'Scope 分类': ['pi-scope-classification'],
-    '去重': ['pi-session-state-persist'],
-    '修复优先于新增': [],
+    total: promoteEntries.length,
+    covered: promoteEntries.filter(e => coveredKeys.has(e.patternKey) || coveredKeys.has(e.id)).length,
+    uncovered: promoteEntries.filter(e => !coveredKeys.has(e.patternKey) && !coveredKeys.has(e.id)),
   };
 }
 
@@ -178,19 +209,14 @@ function main() {
 
   // ── Check: Promotion ──
   const promote = checkPromotion(entries);
-  const covMap = coverageMap();
-  const coveredIds = new Set();
-  for (const patterns of Object.values(covMap)) {
-    for (const pat of patterns) coveredIds.add(pat);
-  }
-  const uncovered = promote.filter(p => !coveredIds.has(p.patternKey) && !coveredIds.has(p.id));
-  report.push(`### ⬆ 晋升候选 (${promote.length} 条)`);
-  const coveredCount = promote.length - uncovered.length;
-  report.push(`已覆盖: **${coveredCount}** 条 | 未覆盖: **${uncovered.length}** 条`);
-  if (uncovered.length > 0) {
+  const coveredKeys = scanCoveredPatternKeys();
+  const coverage = checkCoverage(promote, coveredKeys);
+  report.push(`### ⬆ 晋升候选 (${coverage.total} 条)`);
+  report.push(`已覆盖: **${coverage.covered}** 条 | 未覆盖: **${coverage.uncovered.length}** 条`);
+  if (coverage.uncovered.length > 0) {
     report.push(`| ID | 标题 | Priority/Recurrence |`);
     report.push(`|----|------|--------------------|`);
-    for (const p of uncovered) {
+    for (const p of coverage.uncovered) {
       report.push(`| ${p.id} | ${p.title} | ${p.priority}, R=${p.recurrence} |`);
     }
   }
@@ -209,10 +235,17 @@ function main() {
   // ── Check: Quota ──
   const quota = checkQuota(entries);
   if (quota.overLimit) {
-    report.push(`### 📦 archive 候选 (${quota.count} 条 project-specific, 超限 ${quota.count - 25})`);
+    report.push(`### 📦 project-specific 归档候选 (${quota.count} 条, 超限 ${quota.count - 25})`);
     report.push(`| ID | 标题 |`);
     report.push(`|----|------|`);
     for (const item of quota.items) report.push(`| ${item.id} | ${item.title} |`);
+    report.push(``);
+  }
+  if (quota.staleCount > 0) {
+    report.push(`### 📦 Status=fixed + >30 天 归档候选 (${quota.staleCount} 条)`);
+    report.push(`| ID | 标题 | Scope |`);
+    report.push(`|----|------|-------|`);
+    for (const item of quota.staleItems) report.push(`| ${item.id} | ${item.title} | ${item.scope} |`);
     report.push(``);
   }
 
@@ -220,9 +253,10 @@ function main() {
   const issues = [];
   if (!scopeResult.ok) issues.push(`${scopeResult.items.length} 条缺 Scope`);
   if (dups.length) issues.push(`${dups.length} 处 ID 重复`);
-  if (uncovered.length > 0) issues.push(`${uncovered.length} 条待晋升`);
+  if (coverage.uncovered.length > 0) issues.push(`${coverage.uncovered.length} 条待晋升`);
   if (auto.length) issues.push(`${auto.length} 条需自动化预防`);
   if (quota.overLimit) issues.push(`超限额 ${quota.count - 25} 条`);
+  if (quota.staleCount > 0) issues.push(`${quota.staleCount} 条 fixed 超期`);
   report.push(issues.length ? `**待处理**: ${issues.join('、')}` : '**状态**: 全部正常 ✅');
 
   return report.join('\n');

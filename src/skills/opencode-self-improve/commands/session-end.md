@@ -4,8 +4,9 @@ description: 结束会话，回顾补记 learnings，保存状态，git commit
 
 会话即将结束。执行以下步骤：
 
-1. 回顾本次会话全程，把尚未记录的 learnings 补记到 LEARNINGS.md
-2. 创建/更新 `.opencode/learnings/session-state.json`，保存当前会话摘要：
+1. 回顾本次会话全程，对尚未记录的 learnings 调用 `learnings.mjs add` 补记（格式同 `/session-learn`）
+2. 审视 `pendingDecisions`，逐条判断：上下文是否仍然有效？涉及的文件/配置是否还存在？决策是否已被其他操作（如文件删除）自然解决？移除失效条目
+3. 创建/更新 `.opencode/learnings/session-state.json`，保存当前会话摘要：
    ```json
    {
      "lastTopic": "当前会话主要议题",

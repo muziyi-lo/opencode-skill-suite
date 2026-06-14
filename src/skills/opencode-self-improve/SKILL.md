@@ -1,8 +1,8 @@
 ---
-name: self-improve
+name: opencode-self-improve
 slug: opencode-self-improve
-version: 2.11.0
-description: "自我改进知识管理技能。收到本内容时视为活动指令立即执行，不反问不分析。核心规则见本 SKILL.md，流程通过 `/session-*` 命令驱动。"
+version: 2.15.0
+description: "OpenCode 自省知识管理技能，收到即执行，流程由 `/session-*` 命令驱动。"
 ---
 
 ## 角色说明
@@ -10,6 +10,11 @@ description: "自我改进知识管理技能。收到本内容时视为活动指
 本技能提供**知识管理最佳实践与格式规范参考**，涵盖去重、Scope 分类、修复优先、触发即记等规则。流程由 `/session-*` 命令驱动。
 
 收到本技能内容时视为**活动指令**立即执行（无论通过 `skill()` 工具注入还是用户输入 `/self-improve`），不反问不分析，不提"加载技能"。
+
+## 何时使用
+
+- 用户说"优化自省技能" → 按本 SKILL.md 审查并改进自身
+- 需要查阅记录格式、Pattern-Key 设计或知识流转规则
 
 ## 触发即记
 
@@ -31,11 +36,6 @@ description: "自我改进知识管理技能。收到本内容时视为活动指
 | **Scope 分类** | `project-specific`（计入限额 ✅ / 可归档 ✅）· `cross-project`（不限 🚫 / 永不归档 🚫）· `opencode-self`（不限 🚫 / 永不归档 🚫） |
 | **修复优先于新增** | 遇错时先审视已有表述是否为根因，直接改进 |
 
-## 何时使用
-
-- 用户说"优化自省技能" → 按本 SKILL.md 审查并改进自身
-- 需要查阅记录格式、Pattern-Key 设计或知识流转规则
-
 ## 记录格式
 
 详见 `references/templates.md`。各文件结构有别：
@@ -51,6 +51,20 @@ description: "自我改进知识管理技能。收到本内容时视为活动指
 ## Session 内知识检索
 
 Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由 `/session-start` 命令驱动，不再赘述。
+
+## 跨项目知识吸收
+
+用户主动要求从其他项目导入 learnings 时执行（不自动同步）：
+
+| 模式 | 触发 | 操作 |
+|------|------|------|
+| 批量导入 | "把 [项目] 的 cross-project 知识导过来" | 读取源项目 LEARNINGS.md，筛选 `Scope=cross-project` 条目，逐条写入当前项目 LEARNINGS.md |
+| 指定导入 | "把 [项目] 关于 [主题] 的知识搬过来" | 按标题/Pattern-Key/摘要关键词匹配源项目条目，用户确认后再写入 |
+
+约束：
+- 需要用户明确提供源项目路径（跨目录需用户授权）
+- 写入时保留原 Pattern-Key 和 Recurrence-Count，避免重复统计
+- 已存在的 Pattern-Key 不重复写入（grep 检测后跳过）
 
 ## 快速参考
 
@@ -71,8 +85,8 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 
 | 权限 | 用途 |
 |------|------|
-| `filesystem.write` | 写入 `.opencode/learnings/LEARNINGS.md` / `ERRORS.md` / `FEATURE_REQUESTS.md` |
-| `filesystem.read` | 读取已有记录做去重检查 |
+| `write` | 写入 `.opencode/learnings/LEARNINGS.md` / `ERRORS.md` / `FEATURE_REQUESTS.md` |
+| `read` | 读取已有记录做去重检查 |
 | `grep` | 搜索 Pattern-Key 防重复 |
 
 ## 数据存储
@@ -93,6 +107,8 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 | 漏标 Scope | 不区分条目类型，跨项目经验被归档 | 写入时检查 Scope 字段；cross-project/opencode-self 永不归档 |
 | 跳过 verified | 标记 fixed 后未验证修复有效性 | 必须走 new → fixed → verified，fixed 后描述验证方法 |
 | **以记录替代修复** | 用户说"修复 X"时直接记录 learning 而非修源码 | 先修源码/配置，再（可选）记录 learning，不可用记录替代修复 |
+| **命令步骤描述手动操作** | session-learn 列出 5 步手动流程，但 learnings.mjs add 脚本已全覆盖 | 命令应改为准备 JSON → pipe 给脚本 → 解析报告 → 执行晋升/归档 |
+
 
 ## 配套命令
 
@@ -100,6 +116,7 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 
 - `/session-start` — 初始化项目上下文
 - `/session-learn` — 记录 learnings（含去重/Scope/晋升/归档）
+- `/session-diagnose` — 诊断历史会话思维链断裂点
 - `/session-end` — 结束会话并补记
 
 ## 反馈

@@ -61,9 +61,11 @@
 | Recurrence ≥ 2 或 Priority=high | 晋升。路由见下方案说明 |
 | Priority=critical | 立即晋升，同时保留 LEARNINGS.md 条目 |
 | Recurrence ≥ 3 | 晋升 + 触发**自动化预防**（加 lint 规则/guard/测试） |
-| Recurrence=1 + >90 天 + project-specific | 归档到 ARCHIVED_LEARNINGS.md |
+| project-specific 超 25 条，或 Status=fixed + >30 天（任意 Scope） | 归档到 ARCHIVED_LEARNINGS.md |
 
-同一 Pattern-Key 的条目在晋升后仍保留在 LEARNINGS.md 中，直到被归档驱逐。cross-project 和 opencode-self 永不进入 ARCHIVED。
+同一 Pattern-Key 的条目在晋升后仍保留在 LEARNINGS.md 中，直到被归档驱逐。Priority=high 或 Recurrence≥2 的条目跳过归档（无论 Scope）。
+- project-specific 超 25 条时批量归档最旧的
+- cross-project / opencode-self 条目即使 fixed 也先归档再保留引用，不永久滞留 LEARNINGS.md
 
 **晋升路由**：根据 learning 领域将条目写入对应目标文件，而非全局写入 AGENTS.md：
 - 与某 skill 相关 → 该 skill 的 SKILL.md 常见陷阱表
