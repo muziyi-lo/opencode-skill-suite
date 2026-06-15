@@ -1,7 +1,7 @@
 ---
 name: opencode-creator
 slug: opencode-creator
-version: 1.19.0
+version: 1.20.0
 description: 创建和审查技能/agent 设计质量，含结构设计、权限配置与安全检查。审查时先输出声明行确认范围。
 ---
 
@@ -36,7 +36,7 @@ description: 创建和审查技能/agent 设计质量，含结构设计、权限
 2. 写出描述（符合 patterns.md 公式，中文 30-50 字或英文 15-25 词）
 3. 构建 SKILL.md（30-50 行，含元数据 + 何时使用 + 核心规则 + 反馈）。版本号初始为 `0.1.0`（未经使用验证的技能不应标记为正式版），遵循 semver 递增
 3.5 **为核心行为编写 TDD 测试用例** — 测试即活文档，AI 运行测试时自动理解原有逻辑，幻觉率远低于纯文档。每个用例包含场景描述注释，定义可验证行为契约。纯文档存在过时、歧义、上下文压缩丢失风险（LRN-20260615-013）
-3.6 **外部依赖必须实测验证** — SKILL.md 中声明的可执行路径、Python 环境、外部 API、硬件要求等必须实际跑通后再写入。AI 不会质疑 SKILL.md 的正确性，错误声明会导致后续 session 无法自我修复。无法验证的声明必须在 SKILL.md 中标注 `[UNTESTED]`
+3.6 **外部依赖限于 npm/pip 包** — 技能的外部依赖只能是通过 `npm install` 或 `pip install` 安装的库（版本化、可复现）。禁止将复杂外部项目（conda 环境、独立项目目录、模型文件、自建脚本路径）声明为技能依赖。此类依赖跨设备必然路径断裂，AI 运行时无法验证。如需要外部数据处理（转录/转码等），由用户搭建平台处理后传入文本，技能只做认知分析
 4. 添加必要辅助文件（setup.md / commands/ / scripts/ / references/）。如需斜杠命令，创建 `commands/`（见 `references/patterns.md` §模式5）。若脚本有 npm 依赖，在 `scripts/` 下创建 `package.json` 声明依赖列表，供 installer 步骤 ⑪ 自动识别安装
 5. 运行 `scripts/validate-skill.mjs` 自动化校验，修复 error 和 warning 级别问题（**不手动数任何东西、不做脚本已经做的事，脚本输出直接当依据**）
 6. 核对 `references/checklists.md` 确保质量（只看脚本覆盖不到的设计、安全类条目）

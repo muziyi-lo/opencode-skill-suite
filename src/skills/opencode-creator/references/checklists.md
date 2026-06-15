@@ -24,6 +24,7 @@
 - [ ] **运行时配置是否声明了 `excludeFiles`？** 技能若有本地配置文件（如 `packager.json`、`settings.json`），须在 `_meta.json` 中声明 `excludeFiles`，否则会被打包进发布包
 - [ ] **确定性操作是否已脚本化？** 检测/对比/计数/格式转换/文件写等机械操作应提取为 `scripts/*.mjs`，AI 只保留认知决策
 - [ ] **系统 prompt 是否避免了动态值？** `{today}`、`{date}` 等动态替换会导致 KV cache 全量失效。应通过 tool 结果注入动态内容，而非嵌入 system prompt 模板
+- [ ] **外部依赖是否仅限于 npm/pip 包？** 禁止声明 conda 环境、独立项目目录、模型文件等复杂外部依赖。跨设备不可复现的依赖应由用户平台处理，技能只做认知分析
 - [ ] **配套命令是否完整？** 检查 `commands/` 下每个命令文件的 `description` 是否能准确描述命令作用
 - [ ] **SKILL.md 引用的命令是否存在？** `/command-name` 引用与 `commands/` 中的 `.md` 文件一一对应，无悬空引用
 - [ ] **命令内容是否与 SKILL.md 描述一致？** 命令描述的工作流不应与 SKILL.md 中的规则矛盾
