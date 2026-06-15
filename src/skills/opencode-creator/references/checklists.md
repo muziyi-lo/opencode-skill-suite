@@ -18,6 +18,7 @@
 - [ ] **脚本依赖是否声明了 `scripts/package.json`？** 有 npm 依赖的脚本必须配套 `package.json`，否则 installer 无法自动安装
 - [ ] **修改后是否同步更新了版本号？** `_meta.json` 和 SKILL.md frontmatter 均需更新，不一致会被 installer §7a 拦截
 - [ ] **版本跳级是否符合 MAJOR/MINOR/PATCH 规则？** MAJOR=技能改名/不兼容变更，MINOR=新命令/新脚本/新章节，PATCH=修陷阱/改文案/setup/文档。不自动跳号
+- [ ] **MINOR 是否已过高需考虑 MAJOR 跃迁？** 同一 MAJOR 下 MINOR ≥ 10 时，应审视是否有足够的累积变更值得一次 MAJOR 晋升。MAJOR 从 0 起步的技能（未稳定）不受此限
 - [ ] **结构/核心逻辑变更后是否主动触发了审查？** 修改后应主动询问用户是否需要审查，而非直接结束
 - [ ] **`## 何时使用` 触发条件是否为语义描述？** 应使用自然语言描述触发场景（如"用户想要创建新技能时"），而非精确短语表（如 `\| 模式 \| 触发词 \|`）
 - [ ] **运行时配置是否声明了 `excludeFiles`？** 技能若有本地配置文件（如 `packager.json`、`settings.json`），须在 `_meta.json` 中声明 `excludeFiles`，否则会被打包进发布包

@@ -1,7 +1,7 @@
 ---
 name: opencode-creator
 slug: opencode-creator
-version: 1.18.2
+version: 1.18.3
 description: 创建和审查技能/agent 设计质量，含结构设计、权限配置与安全检查。审查时先输出声明行确认范围。
 ---
 
