@@ -1,7 +1,7 @@
 ---
 name: opencode-self-improve
 slug: opencode-self-improve
-version: 2.15.0
+version: 2.15.1
 description: "OpenCode 自省知识管理技能，收到即执行，流程由 `/session-*` 命令驱动。"
 ---
 
@@ -35,6 +35,7 @@ description: "OpenCode 自省知识管理技能，收到即执行，流程由 `/
 | **去重** | 写前 grep `Pattern-Key`，命中则递增 `Recurrence-Count`，不另起条目。使用**规范化抽象键**（去掉具体路径/端口/版本号，只保留错误本质） |
 | **Scope 分类** | `project-specific`（计入限额 ✅ / 可归档 ✅）· `cross-project`（不限 🚫 / 永不归档 🚫）· `opencode-self`（不限 🚫 / 永不归档 🚫） |
 | **修复优先于新增** | 遇错时先审视已有表述是否为根因，直接改进 |
+
 
 ## 记录格式
 
@@ -73,8 +74,10 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 | 加载技能 | `skill: opencode-self-improve` |
 | 初始化 | `/session-start` |
 | 记录 learning | `/session-learn` |
+| 诊断会话 | `task(subagent_type=session-diagnose)` |
 | 结束会话 | `/session-end` |
 | 记录模板 | `references/templates.md` |
+| 诊断方法论 | `references/session-diagnosis.md` |
 | 去重 | grep Pattern-Key 后追加 Recurrence-Count |
 | Pattern-Key 设计 | 规范化抽象键，弃用原文（见 templates.md 指南） |
 | Scope 分类 | project-specific（计入限额） / cross-project（不限） / opencode-self（不限） |
@@ -109,15 +112,17 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 | **以记录替代修复** | 用户说"修复 X"时直接记录 learning 而非修源码 | 先修源码/配置，再（可选）记录 learning，不可用记录替代修复 |
 | **命令步骤描述手动操作** | session-learn 列出 5 步手动流程，但 learnings.mjs add 脚本已全覆盖 | 命令应改为准备 JSON → pipe 给脚本 → 解析报告 → 执行晋升/归档 |
 
-
 ## 配套命令
 
 `commands/session-*.md` 部署到目标项目的 `.opencode/commands/` 下，提供 session 生命周期管理。核心命令：
 
 - `/session-start` — 初始化项目上下文
 - `/session-learn` — 记录 learnings（含去重/Scope/晋升/归档）
-- `/session-diagnose` — 诊断历史会话思维链断裂点
 - `/session-end` — 结束会话并补记
+
+## 配套 Agent
+
+`agents/session-diagnose.md` 部署到目标项目的 `.opencode/agents/` 下，通过 `task(subagent_type=session-diagnose)` 调用。源文件在技能目录内，workspace 级是部署副本。
 
 ## 反馈
 

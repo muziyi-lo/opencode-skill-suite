@@ -320,6 +320,39 @@ Windows 注意:
     process.exit(1);
   }
 
+  if (process.argv.includes('--help')) {
+    console.log(`用法:
+  node ... add --json '[...]'
+  node ... add < learnings.json
+  node ... add --stdin                     ← 读取 stdin（显式模式）
+  node ... delete --id <LRN-ID>            ← 按 ID 删除
+  node ... delete --key <Pattern-Key>      ← 按 Pattern-Key 删除
+
+JSON 字段（每个条目）:
+  title            (必填) 条目标题
+  patternKey       (必填) 去重键
+  scope            (必填) project-specific | cross-project | opencode-self
+  priority         (可选) high | medium | low (默认 medium)
+  status           (可选) new | fixed | verified | recurrent | archived (default new)
+  summary          (必填) 摘要
+  details          (可选) 详情
+  suggestedAction  (可选) 改进建议
+  source           (可选) 来源
+  relatedFiles     (可选) 相关文件路径
+
+Windows 注意:
+  PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
+  推荐用 stdin 模式:
+    Get-Content learnings.json -Raw | node ... add
+  或在 PowerShell 中用此处字符串 + --stdin:
+    '@
+    [{...}]
+    '@ | node ... add --stdin
+
+输出: 处理后自动输出 JSON 报告，含 promotions + archive 检查。`);
+    return;
+  }
+
   let raw;
   const jsonArgIndex = process.argv.indexOf('--json');
   if (jsonArgIndex >= 0) {
@@ -351,7 +384,8 @@ Windows 注意:
   const archive = checkArchive(content);
 
   const report = { results, promotions, archive };
-  console.log(JSON.stringify(report, null, 2));
+  process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+  process.exit(0);
 }
 
 main().catch(err => { console.error(err.message); process.exit(1); });
