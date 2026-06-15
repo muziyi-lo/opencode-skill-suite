@@ -1,7 +1,7 @@
 ---
 name: opencode-self-improve
 slug: opencode-self-improve
-version: 2.15.1
+version: 2.15.2
 description: "OpenCode 自省知识管理技能，收到即执行，流程由 `/session-*` 命令驱动。"
 ---
 
@@ -111,6 +111,7 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 | 跳过 verified | 标记 fixed 后未验证修复有效性 | 必须走 new → fixed → verified，fixed 后描述验证方法 |
 | **以记录替代修复** | 用户说"修复 X"时直接记录 learning 而非修源码 | 先修源码/配置，再（可选）记录 learning，不可用记录替代修复 |
 | **命令步骤描述手动操作** | session-learn 列出 5 步手动流程，但 learnings.mjs add 脚本已全覆盖 | 命令应改为准备 JSON → pipe 给脚本 → 解析报告 → 执行晋升/归档 |
+| **命令文件不同步** | skill 源文件 `commands/` 修复了 session-start 顺序，但 `.opencode/commands/` 部署副本未更新，导致约束无法激活 | 修改命令后检查工作区级副本是否需要同步；考虑通过 installer 或 validate 脚本自动检测差异 |
 
 ## 配套命令
 
