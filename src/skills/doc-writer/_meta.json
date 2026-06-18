@@ -1,0 +1,10 @@
+{
+  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
+  "slug": "doc-writer",
+  "version": "0.1.3",
+  "publishedAt": 1781827200000,
+  "name": "doc-writer",
+  "description": "技术文档写作全流程技能——格式约定→结构设计→文案撰写。涵盖 frontmatter/UUID 规范、原理优先结构、案例嵌入、多平台适配、视频素材标记。",
+  "tags": ["writing", "documentation", "technical-writing"],
+  "aliases": ["doc-writer"]
+}
