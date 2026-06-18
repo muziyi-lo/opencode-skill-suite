@@ -103,16 +103,7 @@ function cmdUpdate(args) {
     }
   }
 
-  // ── 6. opencode.json 注册补全（仅已装且有源的技能）──
-  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-  if (!cfg.skills) cfg.skills = {};
-  for (const a of updateSkills) {
-    if (!cfg.skills[a.name]) {
-      cfg.skills[a.name] = 'allow';
-      results.push({ name: a.name, status: 'registered', action: '添加到 opencode.json' });
-    }
-  }
-  fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', 'utf-8');
+  // ── 6. 技能通过 .opencode/skills/*/ 自动发现，无需写入权限配置 ──
 
   console.log(JSON.stringify(results, null, 2));
 }
@@ -130,33 +121,63 @@ function cmdInit(args) {
   const steps = [
     () => { fs.mkdirSync(target, { recursive: true }); },
     () => { execSync(`git init "${target}"`, { stdio: 'pipe' }); },
-    () => { writeFile(target, '.opencode/opencode.json', JSON.stringify({
-      skills: {
-        'opencode-skill-installer': 'allow',
-        'opencode-self-improve': 'allow'
-      }
-    }, null, 2) + '\n'); },
+    () => { writeFile(target, '.opencode/opencode.json', JSON.stringify({}, null, 2) + '\n'); },
     () => { writeFile(target, 'AGENTS.md', agentsMd()); },
     () => {
+      mkdirp(target, '.opencode/agents');
       mkdirp(target, '.opencode/commands');
       mkdirp(target, '.opencode/learnings');
       mkdirp(target, '.opencode/skills');
     },
     () => { writeFile(target, '.opencode/learnings/LEARNINGS.md', '# LEARNINGS\n'); },
     () => { writeFile(target, '.opencode/learnings/ERRORS.md', '# ERRORS\n'); },
-    () => { writeFile(target, '.opencode/commands/session-start.md', sessionStartMd()); },
-    () => { writeFile(target, '.opencode/commands/session-learn.md', sessionLearnMd()); },
-    () => { writeFile(target, '.opencode/commands/session-end.md', sessionEndMd()); },
-    () => { writeFile(target, '.opencode/commands/session-diagnose.md', sessionDiagnoseMd()); },
+    () => {
+      const selfImproveCommands = path.join(skillsRoot, 'opencode-self-improve', 'commands');
+      if (fs.existsSync(selfImproveCommands)) {
+        fs.mkdirSync(path.join(target, '.opencode/commands'), { recursive: true });
+        for (const file of fs.readdirSync(selfImproveCommands)) {
+          fs.copyFileSync(path.join(selfImproveCommands, file), path.join(target, '.opencode/commands', file));
+          console.log(`  📄 .opencode/commands/${file}`);
+        }
+      }
+    },
+
     () => { copyDir(path.join(skillsRoot, 'opencode-skill-installer'), path.join(target, '.opencode/skills/opencode-skill-installer')); },
-    () => { copyDir(path.join(skillsRoot, 'opencode-self-improve'), path.join(target, '.opencode/skills/opencode-self-improve')); },
+    () => {
+      copyDir(path.join(skillsRoot, 'opencode-self-improve'), path.join(target, '.opencode/skills/opencode-self-improve'));
+    },
     ...extraSkills.map(name => () => {
       copyDir(path.join(skillsRoot, name), path.join(target, '.opencode/skills', name));
-      const cfgPath = path.join(target, '.opencode/opencode.json');
-      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-      cfg.skills[name] = 'allow';
-      fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', 'utf-8');
     }),
+    () => {
+      // 部署可部署资产（从刚安装的 self-improve 源复制）
+      const deployAgent = (skillName) => {
+        const src = path.join(skillsRoot, skillName, 'agents');
+        if (fs.existsSync(src)) {
+          const dest = path.join(target, '.opencode', 'agents');
+          fs.mkdirSync(dest, { recursive: true });
+          for (const f of fs.readdirSync(src).filter(f => f.endsWith('.md'))) {
+            fs.copyFileSync(path.join(src, f), path.join(dest, f));
+          }
+        }
+      };
+      const deployPlugin = (skillName) => {
+        const src = path.join(skillsRoot, skillName, 'plugins');
+        if (fs.existsSync(src)) {
+          const dest = path.join(target, '.opencode', 'plugins');
+          fs.mkdirSync(dest, { recursive: true });
+          for (const f of fs.readdirSync(src).filter(f => f.endsWith('.ts'))) {
+            fs.copyFileSync(path.join(src, f), path.join(dest, f));
+          }
+        }
+      };
+      deployAgent('opencode-self-improve');
+      deployPlugin('opencode-self-improve');
+      for (const name of extraSkills) {
+        deployAgent(name);
+        deployPlugin(name);
+      }
+    },
     () => {
       try {
         execSync(`git -C "${target}" add -A && git -C "${target}" commit -m "🎉 scaffold init: 项目骨架"`, { stdio: 'pipe' });
@@ -189,7 +210,7 @@ function cmdAudit(args) {
   const agentsPath = path.join(target, 'AGENTS.md');
   if (fs.existsSync(agentsPath)) {
     const content = fs.readFileSync(agentsPath, 'utf-8');
-    const requiredConstraints = ['文档参照', '全局审视', '分步确认'];
+    const requiredConstraints = ['文档参照', '全局审视', '分步确认', '决策升级'];
     const missing = requiredConstraints.filter(c => !content.includes(c));
     checks.push({
       name: 'AGENTS.md',
@@ -215,11 +236,13 @@ function cmdAudit(args) {
   if (fs.existsSync(cfgPath)) {
     try {
       const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-      const skillsCount = cfg.skills ? Object.keys(cfg.skills).length : 0;
+      const skillDirs = fs.existsSync(path.join(opencodeDir, 'skills'))
+        ? fs.readdirSync(path.join(opencodeDir, 'skills')).filter(d => fs.statSync(path.join(opencodeDir, 'skills', d)).isDirectory()).length
+        : 0;
       checks.push({
         name: 'opencode.json',
         pass: true,
-        actual: `格式正确，${skillsCount} 个技能注册`
+        actual: `格式正确，${skillDirs} 个技能目录`
       });
     } catch {
       checks.push({ name: 'opencode.json', pass: false, actual: 'JSON 格式错误' });
@@ -328,89 +351,23 @@ function agentsMd() {
     '',
     '| 命令 | 触发时机 | 职责 |',
     '|------|---------|------|',
-    '| `/session-start` | 新会话 | 加载技能，检查状态 |',
-    '| `/session-learn` | 值得记录时 | 写 LEARNINGS |',
-    '| `/session-diagnose` | 会话异常 | 诊断历史会话思维链断裂点 |',
-    '| `/session-end` | 会话结束 | 回顾补记，git commit |',
+     '| `/session-start` | 新会话 | 优先复述约束，再加载技能和上下文 |',
+     '| `/session-learn` | 值得记录时 | 写 LEARNINGS |',
+     '| `/session-end` | 会话结束 | 回顾补记，git commit |',
     '',
     '### 核心约束',
     '',
     '| 约束 | 规则 |',
     '|------|------|',
-    '| **文档参照** | 先读后写 → 逐行对照 → 偏离即停 |',
+    '| **文档参照** | 先读后写 → 逐行对照 → 偏离即停 → 复杂参数逐字复制 |',
     '| **全局审视** | 改进/修复/建议时先扫描现有资源再出方案，不基于对话片段直接下结论 |',
-    '| **分步确认** | 多步骤任务每完成一步暂停汇报，确认后再继续 |',
+     '| **分步确认** | 多步骤任务每完成一步暂停汇报，确认后再继续 |',
+     '| **决策升级** | 涉及架构更改、安全策略、权限配置等不可逆决策，先说明方案和影响，确认后再执行 |',
     '',
     '## 日志',
     '',
     '日志遵循统一规范，详见 .opencode/skills/opencode-self-improve/SKILL.md。',
     '',
-  ].join('\n');
-}
-
-function sessionStartMd() {
-  return [
-    '---',
-    'description: 初始化当前工作区，加载技能，确认状态',
-    '---',
-    '',
-    '开始新会话。执行以下步骤：',
-    '',
-    '1. 检查 `.opencode/learnings/session-state.json`（如有），恢复上次上下文',
-    '2. 扫描 `.opencode/agents/`，列出可用 agent',
-    '3. 扫描 `.opencode/commands/`，列出可用命令',
-    '4. 扫描 `.opencode/skills/`，加载可用技能',
-    '5. 检查 `AGENTS.md`，逐条复述核心约束表',
-    '6. 汇报 workspace 结构 + 就绪状态',
-  ].join('\n');
-}
-
-function sessionLearnMd() {
-  return [
-    '---',
-    'description: 记录 learning 到 LEARNINGS.md，含去重/Scope/晋升/归档',
-    '---',
-    '',
-    '回顾当前会话，把值得记录的 learnings 写入 LEARNINGS.md。',
-    '',
-    '步骤：',
-    '1. 写前 grep `Pattern-Key` — 命中则递增 `Recurrence-Count`（不另起条目），未命中则新建',
-    '2. 标注 `Scope`（project-specific / cross-project / opencode-self）',
-    '3. 如 Recurrence ≥ 2 或 Priority=high → 晋升。根据 learning 领域路由到对应目标：',
-    '   - 与某 skill 相关 → 该 skill 的 SKILL.md 常见陷阱表',
-    '   - 与某 agent 相关 → 该 agent 的 .md 文件',
-    '   - 与某命令相关 → 该命令的 .md 文件',
-    '   - 跨领域/通用 → grep AGENTS.md 确认未被覆盖，再决定是否加注',
-    '4. 如 Recurrence ≥ 3 → 设计自动化预防（lint/guard/test）',
-    '5. 检查归档条件：project-specific 超 25 条，或任意 Scope 的 Status=fixed + >30 天 → 触发归档到 ARCHIVED_LEARNINGS.md（Priority=high 或 Recurrence≥2 的条目跳过）',
-    '',
-    '完成后汇报写入结果。',
-  ].join('\n');
-}
-
-function sessionEndMd() {
-  return [
-    '---',
-    'description: 结束会话，回顾补记 learnings，git commit',
-    '---',
-    '',
-    '会话即将结束。回顾本次会话全程，把尚未记录的 learnings 补记到 LEARNINGS.md。完成后 git commit 当前改动，告知 commit hash。',
-  ].join('\n');
-}
-
-function sessionDiagnoseMd() {
-  return [
-    '---',
-    'description: 诊断历史会话的思维链断裂点——查数据库、读消息流、定位根因、对照约束表',
-    '---',
-    '',
-    '收到 `/session-diagnose <session-id>` 后执行以下流程。',
-    '',
-    '1. 查询会话元信息（sqlite3 查 session 表）',
-    '2. 提取用户消息流（sqlite3 查 part 表按时间排序）',
-    '3. 扫描断裂点：用户重复纠正、复杂度升级、循环未验证、超时/失败堆积、放弃声明',
-    '4. 对照 AGENTS.md 核心约束表，标记违反的约束',
-    '5. 输出诊断报告：根因 + 优化建议',
   ].join('\n');
 }
 

@@ -68,7 +68,6 @@ node .opencode/skills/scaffold/scripts/scaffold.mjs <targetPath> [doc-literacy]
     ├── commands/
     │   ├── session-start.md    ← 新会话初始化
     │   ├── session-learn.md    ← 知识记录
-    │   ├── session-diagnose.md ← 会话诊断
     │   └── session-end.md      ← 会话结束
     ├── learnings/
     │   ├── LEARNINGS.md

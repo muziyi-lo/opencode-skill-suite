@@ -1,7 +1,7 @@
 ---
 name: scaffold
 slug: scaffold
-version: 2.9.0
+version: 3.0.0
 description: 初始化、配置和部署 OpenCode 项目骨架，支持 git 仓库、技能注册和知识管理体系。
 ---
 
@@ -55,7 +55,9 @@ description: 初始化、配置和部署 OpenCode 项目骨架，支持 git 仓�
 | 维护命令 | `commands/scaffold-update.md` |
 | 审计命令 | `commands/scaffold-audit.md` |
 | 部署脚本 | `scripts/scaffold.mjs`（init + update + audit 三模式） |
-| 产出模板 | 见 scaffold-init.md 内联模板定义 |
+| AGENTS.md 模板 | `scripts/scaffold.mjs` 内联定义（专属产出，不属任何技能） |
+| session 命令 | init/update 时从 `self-improve/commands/` 实时复制 |
+| 技能安装 | init 委托 installer CLI `install --silent`（scaffold 只自举 installer） |
 
 ## 所需权限
 
