@@ -23,14 +23,13 @@
 ```yaml
 ---
 description: 一句话描述能力            # 必需。task 工具中 subagent_type 显示此描述，也是 available_agents 中唯一可见的内容。建议末尾包含关键行为约束（如"首次响应必须输出模式声明"）
-mode: subagent                         # 必需。subagent / primary / all。注：.opencode/agents/*.md 文件固定视为 subagent，primary 须在 opencode.json 中声明
+mode: subagent                         # 必需。subagent / primary / all。注：mode 由 frontmatter 显式设置决定，不设则不会被识别。primary 须在 opencode.json 中声明才生效
 model: deepseek/deepseek-v4-flash      # 可选。默认继承主会话模型
 temperature: 0.2                       # 可选。0-2，默认继承主会话
 color: success                         # 可选。控制 UI 染色提示
 permission:                            # 可选。不设置则默认 allow
   read: allow
-  write: allow
-  edit: allow
+  edit: allow                           # Write/Edit/Patch 统一由此键控制
   bash: allow
   glob: allow
   grep: allow
@@ -41,6 +40,8 @@ permission:                            # 可选。不设置则默认 allow
   websearch: deny                      # 常用限制项
   list: allow
   todowrite: deny                      # 常用限制项
+  lsp: allow                           # LSP（Language Server Protocol）工具权限
+  doom_loop: ask                       # 防无限循环保护
   external_directory: ask              # 常用限制项（ask=每次询问）
 ---
 ```
@@ -53,6 +54,30 @@ permission:                            # 可选。不设置则默认 allow
 | `deny`  | 禁止使用 |
 | `ask`   | 每次使用前询问用户 |
 
+### subagent 权限机制
+
+subagent 的工具集由其 `permission` 字段决定，**并非固定集合**。`permission` 直接控制工具是否出现在 LLM 工具列表中，不是单纯的开关。
+
+内置 subagent 示例：
+- `general`：默认 `"*": "allow"`，拥有完整工具集（含 Write/Edit），仅 `todowrite` 被 deny
+- `explore`：默认 `"*": "deny"`，仅显式 allow 的工具可用（bash/glob/grep/read/skill/webfetch）
+
+**关键**：Write 工具的权限键是 `"edit"`，不是 `"write"`。声明 `write: allow` 不会启用 Write 工具——必须用 `edit: allow`。
+
+```yaml
+# 正确：启用写入能力
+permission:
+  edit: allow   # ← Write 工具通过 edit 键控制
+  bash: allow
+
+# 错误：write 键在权限系统中不存在
+permission:
+  write: allow  # ← 无效声明，Write 工具不会被启用
+  edit: deny    # ← 同时 deny 了 write/patch 工具
+```
+
+> 源码参考：`packages/opencode/src/permission/index.ts:215-224` — Write/Edit/Patch 工具统一映射到 `edit` 权限键。
+
 ### 推荐默认权限模板（全功能）
 
 大多数 agent 使用以下白名单策略：
@@ -60,8 +85,7 @@ permission:                            # 可选。不设置则默认 allow
 ```
 permission:
   read: allow
-  write: allow
-  edit: allow
+  edit: allow          # Write/Edit/Patch 统一由此键控制
   bash: allow
   glob: allow
   grep: allow
@@ -72,6 +96,8 @@ permission:
   # 以下通常限制
   websearch: deny
   todowrite: deny
+  lsp: allow
+  doom_loop: ask
   external_directory: ask
 ```
 
@@ -82,9 +108,8 @@ permission:
 ```
 permission:
   read: allow
-  write: deny
-  edit: deny
-  bash: deny          # 禁止命令执行，防止绕过 write/edit deny
+  edit: deny          # 禁止所有写入（Write/Edit/Patch）
+  bash: deny          # 禁止命令执行，防止绕过 edit deny
   glob: allow
   grep: allow
   webfetch: allow
@@ -94,6 +119,8 @@ permission:
   # 以下通常限制
   websearch: deny
   todowrite: deny
+  lsp: allow
+  doom_loop: ask
   external_directory: ask
 ```
 
@@ -105,7 +132,6 @@ permission:
 
 ```yaml
 tools:
-  write: true
   edit: true
   bash: true
 ```
@@ -125,8 +151,7 @@ temperature: 0.3
 color: info
 permission:
   read: allow
-  write: allow
-  edit: allow
+  edit: allow          # Write/Edit/Patch 统一由此键控制
   bash: allow
   glob: allow
   grep: allow
@@ -137,6 +162,8 @@ permission:
   websearch: deny
   list: allow
   todowrite: deny
+  lsp: allow
+  doom_loop: ask
   external_directory: ask
 ---
 

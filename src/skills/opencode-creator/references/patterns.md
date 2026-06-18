@@ -113,6 +113,28 @@ skill/
 - 命令步骤必须引用脚本，不做手动机械操作
 - `validate-skill.mjs` 的 CMD-001/CMD-002 自动校验命令完整性
 
+## 模式6：插件（`.opencode/plugins/*.ts`）
+
+通过 `@opencode-ai/plugin` 包注册 hook 或自定义工具的插件。
+
+```
+.opencode/plugins/
+├── my-plugin.ts              # 插件入口（Plugin 工厂函数）
+└── ...                       # 辅助模块（可选，import 引用）
+```
+
+**关键要素：**
+- 使用 `import { type Plugin } from "@opencode-ai/plugin"` 导出 `Plugin` 工厂
+- 可用 Hook：`tool.execute.before/after`、`permission.ask`、`tool.definition`、`chat.message`、`chat.params`、`command.execute.before`、`tool`（注册自定义工具）
+- 插件文件自动从 `.opencode/plugins/*.ts` 加载（无需注册到 `opencode.json`）
+- `tool.execute.before` 中 `throw Error` 即阻断工具调用
+- `tool.execute.after` 可修改 `output.data` 追加提醒/日志
+
+**典型用途：**
+- 安全门禁（拦截对敏感文件的读取）
+- 行为提醒（bash 失败时提示记录错误）
+- 自定义工具注册（覆盖或补充内置工具）
+
 ## 描述示例
 
 ### 好的描述（可复制这些模式）

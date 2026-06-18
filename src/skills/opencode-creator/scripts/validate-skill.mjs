@@ -98,23 +98,23 @@ rule('FM-002', 'error', 'frontmatter', 'SKILL.md 含 name 字段',
     if (!fm) return null;
     return fm.name ? null : 'frontmatter 缺少 name';
   });
-rule('FM-003', 'error', 'frontmatter', 'SKILL.md 含 slug 字段',
+rule('FM-003', 'error', 'frontmatter', '[开发工作流] SKILL.md 含 slug 字段（packager/installer 要求）',
   dir => {
     const text = readFile(join(dir, 'SKILL.md'));
     if (!text) return null;
     const fm = parseFrontmatter(text);
     if (!fm) return null;
-    return fm.slug ? null : 'frontmatter 缺少 slug';
+    return fm.slug ? null : 'frontmatter 缺少 slug（packager 打包和 installer 安装需要）';
   });
-rule('FM-004', 'error', 'frontmatter', 'SKILL.md 含 version 字段',
+rule('FM-004', 'error', 'frontmatter', '[开发工作流] SKILL.md 含 version 字段（packager/installer 要求）',
   dir => {
     const text = readFile(join(dir, 'SKILL.md'));
     if (!text) return null;
     const fm = parseFrontmatter(text);
     if (!fm) return null;
-    return fm.version ? null : 'frontmatter 缺少 version';
+    return fm.version ? null : 'frontmatter 缺少 version（packager 打包和 installer 版本对比需要）';
   });
-rule('FM-005', 'warning', 'frontmatter', 'version 格式为 semver',
+rule('FM-005', 'warning', 'frontmatter', '[开发工作流] version 格式为 semver',
   dir => {
     const text = readFile(join(dir, 'SKILL.md'));
     if (!text) return null;
@@ -123,30 +123,30 @@ rule('FM-005', 'warning', 'frontmatter', 'version 格式为 semver',
     return /^\d+\.\d+\.\d+$/.test(fm.version) ? null : `version "${fm.version}" 不是 semver 格式 (x.y.z)`;
   });
 
-rule('META-001', 'error', 'meta', '_meta.json 可解析',
+rule('META-001', 'error', 'meta', '[开发工作流] _meta.json 可解析（packager/installer 需要）',
   dir => {
     try {
       JSON.parse(readFileSync(join(dir, '_meta.json'), 'utf-8'));
       return null;
-    } catch { return '_meta.json JSON 解析失败'; }
+    } catch { return '_meta.json JSON 解析失败（packager 打包和 installer 版本对比需要）'; }
   });
-rule('META-002', 'error', 'meta', 'slug 一致: _meta.json vs SKILL.md',
+rule('META-002', 'error', 'meta', '[开发工作流] slug 一致: _meta.json vs SKILL.md',
   dir => {
     const meta = JSON.parse(readFileSync(join(dir, '_meta.json'), 'utf-8'));
     const text = readFile(join(dir, 'SKILL.md'));
     if (!text) return null;
     const fm = parseFrontmatter(text);
     if (!fm) return null;
-    return String(meta.slug) === String(fm.slug) ? null : `_meta.json slug="${meta.slug}" vs SKILL.md slug="${fm.slug}"`;
+    return String(meta.slug) === String(fm.slug) ? null : `_meta.json slug="${meta.slug}" vs SKILL.md slug="${fm.slug}"（installer 安装时用 slug 命名目录）`;
   });
-rule('META-003', 'error', 'meta', 'version 一致: _meta.json vs SKILL.md',
+rule('META-003', 'error', 'meta', '[开发工作流] version 一致: _meta.json vs SKILL.md',
   dir => {
     const meta = JSON.parse(readFileSync(join(dir, '_meta.json'), 'utf-8'));
     const text = readFile(join(dir, 'SKILL.md'));
     if (!text) return null;
     const fm = parseFrontmatter(text);
     if (!fm) return null;
-    return String(meta.version) === String(fm.version) ? null : `_meta.json v${meta.version} vs SKILL.md v${fm.version}`;
+    return String(meta.version) === String(fm.version) ? null : `_meta.json v${meta.version} vs SKILL.md v${fm.version}（installer 版本对比依赖一致）`;
   });
 
 rule('META-004', 'warning', 'meta', 'excludeFiles 声明的文件存在',
@@ -159,14 +159,28 @@ rule('META-004', 'warning', 'meta', 'excludeFiles 声明的文件存在',
     return `excludeFiles 声明的文件不存在: ${missing.join(', ')}`;
   });
 
-rule('DIR-001', 'warning', 'naming', '目录名匹配 slug',
+rule('META-005', 'warning', 'meta', '运行时配置文件已声明 excludeFiles',
+  dir => {
+    const meta = JSON.parse(readFileSync(join(dir, '_meta.json'), 'utf-8'));
+    const KNOWN = new Set(['_meta.json', 'package.json']);
+    const declared = new Set(meta.excludeFiles || []);
+    const configFiles = readdirSync(dir).filter(f =>
+      f.endsWith('.json') && !KNOWN.has(f) && statSync(join(dir, f)).isFile()
+    );
+    if (configFiles.length === 0) return null;
+    const missing = configFiles.filter(f => !declared.has(f));
+    if (missing.length === 0) return null;
+    return `运行时配置文件未在 excludeFiles 中声明: ${missing.join(', ')}`;
+  });
+
+rule('DIR-001', 'warning', 'naming', '[开发工作流] 目录名匹配 slug（installer 命名依赖）',
   dir => {
     const dirName = basename(resolve(dir));
     const text = readFile(join(dir, 'SKILL.md'));
     if (!text) return null;
     const fm = parseFrontmatter(text);
     if (!fm || !fm.slug) return null;
-    return dirName === String(fm.slug) ? null : `目录名 "${dirName}" ≠ slug "${fm.slug}"`;
+    return dirName === String(fm.slug) ? null : `目录名 "${dirName}" ≠ slug "${fm.slug}"（installer 用 slug 命名安装目录）`;
   });
 
 const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;

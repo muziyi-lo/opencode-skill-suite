@@ -23,5 +23,10 @@
 | **缺少面向用户的 FAQ** | SKILL.md 的"常见陷阱"表是给 AI 读的系统提示，普通用户不会翻那里。遇到问题不知所措 | 在 `setup.md` 或独立文档中添加 FAQ，覆盖安装/配置/故障排除等常见场景 |
 | **AI 做机械操作** | 检测/对比/计数/格式编排等确定性操作由 AI 手动做，耗时 tokens 且容易漏 | 提取为 `scripts/*.mjs`，脚本干机械活，AI 只做认知判断（总结/分类/决策） |
 | **动态值破坏 KV 缓存** | system prompt 中嵌入 `{today}`、`{date}`、`{user}` 等动态模板变量，每次 session prompt 前缀都不同，LLM KV cache 全量失效 | 保持 system prompt 静态，动态内容通过 tool 调用结果或消息注入。`{today}` 换成 `memory --action read --target daily` 等方式运行时获取 |
-| **运行时配置泄漏** | 技能有本地配置文件（如 `packager.json`），但未在 `_meta.json` 声明 `excludeFiles`，打包时被带进发布包 | 创建时识别运行时文件 → `_meta.json` 加 `excludeFiles: ["xxx.json"]` |
+| **运行时配置泄漏** | 技能有本地配置文件（如 `packager.json`），但未在 `_meta.json` 声明 `excludeFiles`，打包时被带进发布包 | `validate-skill.mjs` META-005 自动检测漏声明的 *.json 文件；已拦截时 `_meta.json` 加 `excludeFiles: ["xxx.json"]` |
 | **示例暴露真实敏感数据** | 常见陷阱/示例/注释中写死真实用户名、路径、API key，FreeFileSync 同步到多设备或个人发布时泄漏 | 一律用 `<用户名>`、`<path>`、`<api-key>` 占位符替代；审查时 grep 全仓库确认无残留 |
+| **插件提醒无频率限制** | `tool.execute.after` 每次工具调用都追加提醒，AI 被刷屏干扰甚至忽略 | 设置 `MIN_INTERVAL_MS`（如 60s）防刷，受限的工作流只保持一个激活提醒 |
+| **tool.execute.before 阻断过宽** | if 条件匹配太泛（如 `args.filePath.includes("secret")`），正常路径也拦截 | 条件应精确匹配（用 `endsWith`、`startsWith`、正则而非 `includes`）|
+| **编辑前未读文件** | 假定内存中的文件结构正确，不读当前文件直接编辑——内存与实际文件不同步 | 修改文件前必读一次最新内容。与"文档参照"约束区别：后者侧重参照外部文档规范，前者侧重编辑目标文件本身 |
+| **subagent 声明 `write: allow`** | Write 工具的权限键是 `edit`，不是 `write`。声明 `write: allow` 不启用任何工具；同时设 `edit: deny` 则 Write 工具被禁用 | 需要写入能力时声明 `edit: allow`。Write/Edit/Patch 统一由 `edit` 键控制（`permission/index.ts:215-224`）。`permission` 直接控制工具出现，不是单纯开关 |
+| **改技能不更新 CHANGELOG** | 只改了 SKILL.md/scripts 就结束，CHANGELOG 和版本号都没动，后续无法追踪变更历史 | 每次修改技能文件后同步更新 CHANGELOG.md + 版本号（`_meta.json` + SKILL.md frontmatter） |
