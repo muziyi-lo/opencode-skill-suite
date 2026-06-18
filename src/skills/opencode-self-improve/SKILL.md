@@ -1,8 +1,8 @@
 ---
 name: opencode-self-improve
 slug: opencode-self-improve
-version: 2.15.2
-description: "OpenCode 自省知识管理技能，收到即执行，流程由 `/session-*` 命令驱动。"
+version: 3.3.3
+description: "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含安全约束/checkpoint 恢复/AI 主动召回"
 ---
 
 ## 角色说明
@@ -33,8 +33,9 @@ description: "OpenCode 自省知识管理技能，收到即执行，流程由 `/
 | 约束 | 规则 |
 |------|------|
 | **去重** | 写前 grep `Pattern-Key`，命中则递增 `Recurrence-Count`，不另起条目。使用**规范化抽象键**（去掉具体路径/端口/版本号，只保留错误本质） |
-| **Scope 分类** | `project-specific`（计入限额 ✅ / 可归档 ✅）· `cross-project`（不限 🚫 / 永不归档 🚫）· `opencode-self`（不限 🚫 / 永不归档 🚫） |
+| **Scope 分类** | 三档（见 `references/templates.md` §Scope 分类）：project-specific（计入限额，可归档）· cross-project（不限，永不归档）· opencode-self（不限，永不归档） |
 | **修复优先于新增** | 遇错时先审视已有表述是否为根因，直接改进 |
+| **电路熔断** | 同一操作连续失败 3 次后必须停止、文档化失败序列、问人类。禁止无界重试烧 token |
 
 
 ## 记录格式
@@ -47,42 +48,19 @@ description: "OpenCode 自省知识管理技能，收到即执行，流程由 `/
 | `.opencode/learnings/ERRORS.md` | 环境/命令/MCP 失败 | Exit-Code + Reproducible | 手动清理 |
 | `FEATURE_REQUESTS.md` | 用户提出的缺失功能 | Complexity Estimate | 可选 |
 
-所有 LEARNINGS 条目标注 `Scope`（project-specific / cross-project / opencode-self），详见本 SKILL.md「核心约束」。
+所有 LEARNINGS 条目标注 `Scope`，详见 `references/templates.md` §Scope 分类。
 
-## Session 内知识检索
-
-Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由 `/session-start` 命令驱动，不再赘述。
+Session 内知识检索由 `/session-start` 命令驱动，规则见本 SKILL.md §核心约束。
 
 ## 跨项目知识吸收
 
-用户主动要求从其他项目导入 learnings 时执行（不自动同步）：
+用户主动要求导入时执行（不自动同步）：
+- **批量导入**："把 [项目] 的 cross-project 知识导过来" → 读取源项目 LEARNINGS.md，筛选 `Scope=cross-project` 条目写入
+- **指定导入**："把 [项目] 关于 [主题] 的知识搬过来" → 按标题/Pattern-Key/摘要匹配，确认后写入
 
-| 模式 | 触发 | 操作 |
-|------|------|------|
-| 批量导入 | "把 [项目] 的 cross-project 知识导过来" | 读取源项目 LEARNINGS.md，筛选 `Scope=cross-project` 条目，逐条写入当前项目 LEARNINGS.md |
-| 指定导入 | "把 [项目] 关于 [主题] 的知识搬过来" | 按标题/Pattern-Key/摘要关键词匹配源项目条目，用户确认后再写入 |
+约束：需用户提供源路径（跨目录需授权）· 保留原 Pattern-Key/Recurrence-Count · 已有 Pattern-Key 跳过
 
-约束：
-- 需要用户明确提供源项目路径（跨目录需用户授权）
-- 写入时保留原 Pattern-Key 和 Recurrence-Count，避免重复统计
-- 已存在的 Pattern-Key 不重复写入（grep 检测后跳过）
-
-## 快速参考
-
-| 任务 | 操作 |
-|------|------|
-| 加载技能 | `skill: opencode-self-improve` |
-| 初始化 | `/session-start` |
-| 记录 learning | `/session-learn` |
-| 诊断会话 | `task(subagent_type=session-diagnose)` |
-| 结束会话 | `/session-end` |
-| 记录模板 | `references/templates.md` |
-| 诊断方法论 | `references/session-diagnosis.md` |
-| 去重 | grep Pattern-Key 后追加 Recurrence-Count |
-| Pattern-Key 设计 | 规范化抽象键，弃用原文（见 templates.md 指南） |
-| Scope 分类 | project-specific（计入限额） / cross-project（不限） / opencode-self（不限） |
-| 生命周期状态 | new → fixed → verified → recurrent / archived |
-| 自动化预防 | Recurrence≥3 时加 lint/guard/test 从机制上拦截 |
+快速参考见 `references/quickref.md`。
 
 ## 所需权限
 
@@ -90,11 +68,28 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 |------|------|
 | `write` | 写入 `.opencode/learnings/LEARNINGS.md` / `ERRORS.md` / `FEATURE_REQUESTS.md` |
 | `read` | 读取已有记录做去重检查 |
+| `bash` | 运行 learnings.mjs / diagnose.mjs / maintain-learnings.mjs |
 | `grep` | 搜索 Pattern-Key 防重复 |
+| `external_directory` | diagnose.mjs 访问 `~/.local/share/opencode/opencode.db` |
+
+## 安全约束
+
+### 禁止存储
+密码、API Key、Token、财务信息、医疗信息、第三方个人身份信息
+
+### 透明度要求
+- "记住了什么" → 可完整导出
+- 每条 Learning 标注来源和时间
+- "忘记 X" → 从所有层级删除（确认后执行）
+
+### 隐私边界
+- 沉默不推断偏好
+- 假设讨论/单次指令不触发记录
+- 第三方偏好不记录
 
 ## 数据存储
 
-`.opencode/learnings/` 下：`LEARNINGS.md`（纠正/洞见）、`ERRORS.md`（环境/命令失败）、`FEATURE_REQUESTS.md`（功能建议）、`ARCHIVED_LEARNINGS.md`（冷知识）、`session-state.json`（跨会话上下文）
+`.opencode/learnings/` 下：`LEARNINGS.md`（纠正/洞见）、`ERRORS.md`（环境/命令失败）、`FEATURE_REQUESTS.md`（功能建议）、`ARCHIVED_LEARNINGS.md`（冷知识）、`session-state.json`（跨会话上下文 + checkpoint 恢复）
 
 ## 常见陷阱
 
@@ -111,7 +106,10 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 | 跳过 verified | 标记 fixed 后未验证修复有效性 | 必须走 new → fixed → verified，fixed 后描述验证方法 |
 | **以记录替代修复** | 用户说"修复 X"时直接记录 learning 而非修源码 | 先修源码/配置，再（可选）记录 learning，不可用记录替代修复 |
 | **命令步骤描述手动操作** | session-learn 列出 5 步手动流程，但 learnings.mjs add 脚本已全覆盖 | 命令应改为准备 JSON → pipe 给脚本 → 解析报告 → 执行晋升/归档 |
-| **命令文件不同步** | skill 源文件 `commands/` 修复了 session-start 顺序，但 `.opencode/commands/` 部署副本未更新，导致约束无法激活 | 修改命令后检查工作区级副本是否需要同步；考虑通过 installer 或 validate 脚本自动检测差异 |
+| **命令/agent 文件不同步** | skill 源文件（`commands/`、`agents/`）已修改但 `.opencode/commands/`、`.opencode/agents/` 部署副本未更新，审查时误判为"高严重度问题"实为副本滞后 | 修改源文件后立即同步部署副本（`cpSync`）；考虑由 installer 或 validate 脚本自动检测差异 |
+| **无界重试烧 token** | 同一操作反复失败后不停止，继续重试消耗大量 token | 遵循电路熔断约束：连续 3 次失败后停止，文档化，问人类。熔断后自动触发 `/session-learn` 记录失败序列 |
+| **误以为 skill() 在 system prompt 中注入全量内容** | session-start 优化时声称节省 91KB 技能加载，但 system prompt 仅含 name+description 索引，91KB 从未进入上下文 | 查阅 `packages/core/src/tool/skill.ts` 和 `packages/opencode/src/session/system.ts` 确认注入范围，不假设加载机制 |
+| **session-start 中批量 skill() 加载是反优化** | 在 session-start 步骤 3 加「调用 skill() 加载所有技能」指令，导致 5 个全量 SKILL.md（~30KB）进上下文，抵消了 session-brief 的节省 | 启动时只读元数据目录，技能按需加载——AI 需要时自会调用 skill() |
 
 ## 配套命令
 
@@ -120,6 +118,10 @@ Session 内知识检索遵循本 SKILL.md「核心约束」规则，初始化由
 - `/session-start` — 初始化项目上下文
 - `/session-learn` — 记录 learnings（含去重/Scope/晋升/归档）
 - `/session-end` — 结束会话并补记
+
+## 配套插件
+
+`plugins/self-improve-reminder.ts` 部署到目标项目的 `.opencode/plugins/` 下。通过 `tool.execute.after` hook 在 bash 命令失败时自动追加提醒，引导记录学习。安装时由 `opencode-skill-installer` 自动部署。
 
 ## 配套 Agent
 

@@ -24,6 +24,11 @@ function findDbPath() {
   return candidates[0];
 }
 
+function esc(val) {
+  if (!val || typeof val !== 'string') return '';
+  return val.replace(/'/g, "''");
+}
+
 function query(dbPath, sql) {
   // Use stdin redirection to avoid shell quoting issues on Windows
   const tmpFile = path.join(os.tmpdir(), 'opencode-q-' + Date.now() + '.sql');
@@ -53,7 +58,7 @@ const SIGNALS = [
 
 function analyzeParts(parts) {
   const events = [];
-  let userCorrectionCount = 0;
+  let frustratedCount = 0;
 
   for (const p of parts) {
     const data = p.data;
@@ -70,7 +75,7 @@ function analyzeParts(parts) {
       for (const sig of SIGNALS) {
         if (sig.pattern.test(text)) {
           const isFrustrated = sig.name === 'frustrated';
-          if (isFrustrated) userCorrectionCount++;
+          if (isFrustrated) frustratedCount++;
           events.push({
             time: p.time_created,
             type: sig.name,
@@ -102,7 +107,7 @@ function analyzeParts(parts) {
     }
   }
 
-  return { events, userCorrectionCount };
+  return { events, frustratedCount };
 }
 
 function detectEscalation(parts) {
@@ -145,13 +150,13 @@ function readAgentsConstraints(projectDir) {
   return constraints;
 }
 
-function mapViolations(events, escalations, userCorrectionCount, constraints) {
+function mapViolations(events, escalations, frustratedCount, constraints) {
   const violated = [];
 
-  if (userCorrectionCount >= 2) {
-    violated.push({ constraint: '分步确认', reason: `用户连续纠正 ${userCorrectionCount} 次，AI 未停下确认方向` });
+  if (frustratedCount >= 2) {
+    violated.push({ constraint: '分步确认', reason: `用户连续纠正 ${frustratedCount} 次，AI 未停下确认方向` });
   }
-  if (events.some(e => e.type === 'tool-failure') && userCorrectionCount === 0) {
+  if (events.some(e => e.type === 'tool-failure') && frustratedCount === 0) {
     if (!violated.find(v => v.constraint === '分步确认')) {
       violated.push({ constraint: '分步确认', reason: '工具调用失败后未验证中间结果即继续下一步' });
     }
@@ -181,11 +186,12 @@ function main() {
   }
 
   // 1. Session metadata (query each field separately to avoid separator issues)
-  const sid = query(dbPath, `SELECT id FROM session WHERE id='${sessionId}'`);
-  const title = query(dbPath, `SELECT title FROM session WHERE id='${sessionId}'`);
-  const timeCreated = query(dbPath, `SELECT datetime(time_created/1000,'unixepoch','localtime') FROM session WHERE id='${sessionId}'`);
-  const agent = query(dbPath, `SELECT agent FROM session WHERE id='${sessionId}'`);
-  const directory = query(dbPath, `SELECT directory FROM session WHERE id='${sessionId}'`);
+  const safeId = esc(sessionId);
+  const sid = query(dbPath, `SELECT id FROM session WHERE id='${safeId}'`);
+  const title = query(dbPath, `SELECT title FROM session WHERE id='${safeId}'`);
+  const timeCreated = query(dbPath, `SELECT datetime(time_created/1000,'unixepoch','localtime') FROM session WHERE id='${safeId}'`);
+  const agent = query(dbPath, `SELECT agent FROM session WHERE id='${safeId}'`);
+  const directory = query(dbPath, `SELECT directory FROM session WHERE id='${safeId}'`);
 
   if (!sid) {
     console.error(JSON.stringify({ pass: false, error: `会话 ${sessionId} 不存在` }));
@@ -193,12 +199,12 @@ function main() {
   }
 
   // 2. Count parts
-  const countRow = query(dbPath, `SELECT COUNT(*) FROM part WHERE session_id='${sessionId}'`);
+  const countRow = query(dbPath, `SELECT COUNT(*) FROM part WHERE session_id='${safeId}'`);
   const totalParts = parseInt(countRow || '0', 10);
 
   // 3. Get all parts
   const partsRaw = query(dbPath,
-    `SELECT time_created, data FROM part WHERE session_id='${sessionId}' ORDER BY time_created`
+    `SELECT time_created, data FROM part WHERE session_id='${safeId}' ORDER BY time_created`
   );
 
   // 4. Parse parts (sqlite3 default: first column before first | is time, rest is JSON data)
@@ -217,22 +223,22 @@ function main() {
   }
 
   // 5. Analyze
-  const { events, userCorrectionCount } = analyzeParts(parts);
+  const { events, frustratedCount } = analyzeParts(parts);
   const escalations = detectEscalation(parts);
 
   // 6. Read constraints
   const constraints = readAgentsConstraints(directory);
 
   // 7. Map violations
-  const violations = mapViolations(events, escalations, userCorrectionCount, constraints);
+  const violations = mapViolations(events, escalations, frustratedCount, constraints);
 
   // 8. Output
   if (isSummary) {
     const result = {
-      pass: violations.length === 0 && userCorrectionCount === 0,
+      pass: violations.length === 0 && frustratedCount === 0,
       session: `${sid.slice(0, 24)}... | ${title}`,
       highSignals: events.filter(e => e.severity === 'high').length,
-      corrections: userCorrectionCount,
+      corrections: frustratedCount,
       violations: violations.map(v => v.constraint),
       agent,
     };
@@ -242,7 +248,7 @@ function main() {
       pass: violations.length === 0,
       session: { id: sid, title, time: timeCreated, agent, directory, totalParts },
       signals: events.slice(0, 20),
-      corrections: userCorrectionCount,
+      corrections: frustratedCount,
       escalations: escalations.slice(0, 5),
       constraints: { defined: constraints, violated: violations },
     };

@@ -136,7 +136,8 @@ function formatEntry(id, data) {
 function updateSessionState(id, title) {
   if (!fs.existsSync(SESSION_STATE)) return;
   const raw = fs.readFileSync(SESSION_STATE, 'utf-8');
-  const state = JSON.parse(raw);
+  let state;
+  try { state = JSON.parse(raw); } catch { return; }
   if (!state.activeLearnings.includes(id)) {
     state.activeLearnings.push(id);
   }
@@ -240,6 +241,125 @@ function processEntries(dataArray) {
   return results;
 }
 
+// ---------- Recall: Pattern-Key prefix + keyword grep ----------
+
+const PREFIX_ALIASES = {
+  'install': 'installer',
+};
+
+function normalizePrefix(pk) {
+  const prefix = pk.split('-')[0].toLowerCase();
+  return PREFIX_ALIASES[prefix] || prefix;
+}
+
+function recallByTask(task, limit = 8) {
+  const content = fs.readFileSync(LEARNINGS, 'utf-8').replace(/\r\n/g, '\n');
+  const entries = parseAllEntries(content);
+  const taskLower = task.toLowerCase();
+
+  // Support both English (space-separated) and CJK (bigram-based) matching
+  const engWords = taskLower.split(/\s+/).filter(w => w.length > 1);
+  // Extract CJK bigrams (2-char overlapping windows) for Chinese matching
+  function cjkBigrams(s) {
+    const bigrams = [];
+    for (let i = 1; i < s.length; i++) {
+      const ch = s[i];
+      if (ch >= '\u4e00' && ch <= '\u9fff' && s[i-1] >= '\u4e00') {
+        bigrams.push(s.slice(i-1, i + 1));
+      }
+    }
+    return [...new Set(bigrams)];
+  }
+  const cjkGrams = cjkBigrams(taskLower);
+  const taskWords = [...engWords, ...cjkGrams];
+
+  const scored = [];
+
+  for (const e of entries) {
+    if (!e.patternKey) continue;
+    const pkPrefix = normalizePrefix(e.patternKey);
+    const titleLower = e.title.toLowerCase();
+
+    // Extract summary from the parsed entry block
+    const summaryMatch = e.block.match(/^### Summary\n([\s\S]*?)\n\n(?:###|$)/m);
+    const summary = summaryMatch ? summaryMatch[1].trim() : '';
+
+    let score = 0;
+    let matchType = null;
+
+    // Level 1: Pattern-Key prefix matches a task word (exact prefix)
+    for (const w of taskWords) {
+      if (pkPrefix === w) {
+        score = Math.max(score, 0.9);
+        matchType = 'prefix';
+        break;
+      }
+    }
+
+    // Level 2: Pattern-Key contains task word as substring
+    if (score < 0.9) {
+      for (const w of taskWords) {
+        if (e.patternKey.toLowerCase().includes(w)) {
+          score = Math.max(score, 0.7);
+          matchType = 'key-match';
+          break;
+        }
+      }
+    }
+
+    // Level 3: Title contains task word
+    if (score < 0.7) {
+      for (const w of taskWords) {
+        if (titleLower.includes(w)) {
+          score = Math.max(score, 0.5);
+          matchType = 'title';
+          break;
+        }
+      }
+    }
+
+    // Level 4: Summary contains task word
+    if (score < 0.5) {
+      for (const w of taskWords) {
+        if (summary.toLowerCase().includes(w)) {
+          score = Math.max(score, 0.3);
+          matchType = 'summary';
+          break;
+        }
+      }
+    }
+
+    if (score > 0) {
+      scored.push({ score, matchType, entry: e, summary: summary.slice(0, 200) });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const top = scored.slice(0, limit);
+
+  return {
+    task,
+    total_matches: top.length,
+    results: top.map(r => ({
+      id: r.entry.id,
+      title: r.entry.title,
+      patternKey: r.entry.patternKey,
+      score: r.score,
+      matchType: r.matchType,
+      status: r.entry.status,
+      priority: r.entry.priority,
+      recurrence: r.entry.recurrence,
+      summary: r.summary,
+    })),
+    warnings: top.filter(r => r.entry.status === 'recurrent' || r.entry.recurrence >= 3).map(r => ({
+      id: r.entry.id,
+      title: r.entry.title,
+      reason: r.entry.recurrence >= 3 ? `重复出现 ${r.entry.recurrence} 次` : '已标记为 recurrent',
+      patternKey: r.entry.patternKey,
+    })),
+  };
+}
+
 function readStdin() {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -254,11 +374,14 @@ async function main() {
 
   if (!subcommand || subcommand === '--help') {
     console.log(`用法:
-  node ... add --json '[...]'
+  node ... add --json '[...]'              ← 添加条目
   node ... add < learnings.json
   node ... add --stdin                     ← 读取 stdin（显式模式）
+  node ... recall --task "<描述>"           ← 按任务召回相关条目
+  node ... recall --task "<描述>" --limit 5
   node ... delete --id <LRN-ID>            ← 按 ID 删除
   node ... delete --key <Pattern-Key>      ← 按 Pattern-Key 删除
+  node ... report                          ← 晋升 + 归档报告
 
 JSON 字段（每个条目）:
   title            (必填) 条目标题
@@ -272,12 +395,17 @@ JSON 字段（每个条目）:
   source           (可选) 来源
   relatedFiles     (可选) 相关文件路径
 
+recall 模式:
+  接受 --task 描述当前任务，按 Pattern-Key 前缀 + 关键词匹配召回相关条目。
+  匹配级别: prefix(0.9) > key-match(0.7) > title(0.5) > summary(0.3)
+  recurrence≥3 或 status=recurrent 的条目自动归入 warnings。
+
 Windows 注意:
-  PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
-  推荐用 stdin 模式:
-    Get-Content learnings.json -Raw | node ... add
-  或在 PowerShell 中用此处字符串 + --stdin:
-    '@
+   PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
+   推荐用 stdin 模式:
+     Get-Content learnings.json -Raw | node ... add
+   或在 PowerShell 中用此处字符串 + --stdin:
+    @'
     [{...}]
     '@ | node ... add --stdin
 
@@ -292,6 +420,30 @@ Windows 注意:
     const report = { promotions, archive };
     console.log(JSON.stringify(report, null, 2));
     return;
+  }
+
+  if (subcommand === 'recall') {
+    const taskIdx = process.argv.indexOf('--task');
+    const limitIdx = process.argv.indexOf('--limit');
+    const brief = process.argv.includes('--brief');
+    const task = taskIdx >= 0 ? process.argv[taskIdx + 1] : null;
+    const limit = limitIdx >= 0 ? parseInt(process.argv[limitIdx + 1], 10) : 8;
+    if (!task) { console.error('请提供 --task "<任务描述>"'); process.exit(1); }
+    const result = recallByTask(task, limit);
+    if (brief) {
+      const compact = {
+        task: result.task,
+        results: result.results.map(r => ({
+          id: r.id, title: r.title, score: r.score, matchType: r.matchType,
+          status: r.status, recurrence: r.recurrence,
+        })),
+        warnings: result.warnings,
+      };
+      process.stdout.write(JSON.stringify(compact) + '\n');
+    } else {
+      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    }
+    process.exit(0);
   }
 
   if (subcommand === 'delete') {
@@ -341,11 +493,11 @@ JSON 字段（每个条目）:
   relatedFiles     (可选) 相关文件路径
 
 Windows 注意:
-  PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
-  推荐用 stdin 模式:
-    Get-Content learnings.json -Raw | node ... add
-  或在 PowerShell 中用此处字符串 + --stdin:
-    '@
+   PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
+   推荐用 stdin 模式:
+     Get-Content learnings.json -Raw | node ... add
+   或在 PowerShell 中用此处字符串 + --stdin:
+    @'
     [{...}]
     '@ | node ... add --stdin
 

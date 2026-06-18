@@ -38,6 +38,17 @@ session-id → 查元信息 → 读消息流 → 打标签 → 对照约束 → 
 
 **识别方法：** 滑动窗口扫描 tool sequence，4 步内工具种类 ≥3 即标记。
 
+### 上下文焦虑信号
+
+| 信号 | 示例文本 | 严重度 |
+|------|---------|:------:|
+| 预告收工 | "我们晚点再做完这个" | medium |
+| 跳过验证 | "先跳过验证"、"先不测了"、"先提交后面补" | medium |
+| 简化承诺 | "剩下的不难"、"就剩几步而已" | low |
+| 主动截断 | "先到这里"、"先做核心功能"（非用户要求的截断） | high |
+
+**识别方法：** 扫描 AI reasoning 和 AI text，在 session 后 1/3 段出现以上模式即标记。连续出现 2+ 种信号可升级为 high。
+
 ---
 
 ## 二、约束对照表
@@ -89,6 +100,7 @@ sqlite3 "$env:LOCALAPPDATA\..\.local\share\opencode\opencode.db" "
 | `frustrated` | user text | 含深度质疑关键词 |
 | `tool-failure` | tool result | timeout/error status |
 | `give-up` | AI reasoning | 放弃声明 |
+| `anxiety` | AI reasoning / AI text | 上下文焦虑（预告收工/跳过验证/主动截断），session 后 1/3 段 |
 | `escalation` | tool sequence | 4 步内 3+ 种工具 |
 
 ### 3.4 对照约束
@@ -136,3 +148,37 @@ node scripts/diagnose.mjs --session-id "ses_xxx" --db "/path/to/opencode.db"
 - 信号检测依赖关键词匹配，可能漏检或误检
 - 无法判断工具调用结果的语义正确性（只检测 timeout/error）
 - 破坏确认 和 文档参照 违反需人工判断
+
+---
+
+## 六、Compaction vs Reset 决策树
+
+当诊断报告标记了上下文焦虑或 session 已运行时，选择上下文管理策略：
+
+### 决策树
+
+```
+会话状态
+├─ 上下文焦虑信号 ≥ 2 种 或 质量明显衰减
+│   └─ 未完成任务 ≠ 0
+│       ├─ 有 progress.md + 完整 git log → ✅ Context Reset
+│       └─ 无结构化进度 → ✅ Compaction 后继续
+├─ 仅工具失败堆积（无焦虑信号）
+│   └─ ✅ Compaction（重置会丢失已积累的上下文）
+└─ 正常进行中
+    └─ 无需操作
+```
+
+### 策略对比
+
+| 策略 | 适用场景 | 操作 | 前提条件 |
+|------|---------|------|---------|
+| **Compaction** | session 长但未出现焦虑信号，或缺少结构化 handoff 文件 | 紧凑上下文，继续当前会话 | — |
+| **Context Reset** | 上下文焦虑明显、质量衰减、有结构化进度文件 | git commit → 更新 progress → 新建 session | 有 progress.md + feature_list + git log |
+
+### Reset 前必须完成
+
+1. git commit 所有变更
+2. 更新 progress.md（已完成 / 待完成 / 阻塞项 / 决策记录）
+3. 更新 session-state.json（lastTopic + pendingDecisions）
+4. 告知用户"上下文已满，建议开启新 session 恢复进度"

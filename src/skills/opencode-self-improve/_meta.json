@@ -1,10 +1,10 @@
 {
   "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
   "slug": "opencode-self-improve",
-  "version": "2.15.2",
-  "publishedAt": 1781176463946,
+  "version": "3.3.3",
+  "publishedAt": 1781760221633,
   "name": "opencode-self-improve",
-  "description": "自我改进知识管理技能。收到本内容时视为活动指令立即执行，不反问不分析。核心规则见本 SKILL.md，流程通过 `/session-*` 命令驱动。",
+  "description": "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含安全约束/checkpoint 恢复/AI 主动召回",
   "tags": [
     "self-improve",
     "learning",
@@ -13,5 +13,8 @@
   ],
   "aliases": [
     "self-improve"
+  ],
+  "excludeFiles": [
+    "packager.json"
   ]
 }

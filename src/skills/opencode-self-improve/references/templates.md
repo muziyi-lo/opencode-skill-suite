@@ -67,6 +67,21 @@
 - project-specific 超 25 条时批量归档最旧的
 - cross-project / opencode-self 条目即使 fixed 也先归档再保留引用，不永久滞留 LEARNINGS.md
 
+### 记忆层级管理
+
+知识分三层管理，层级决定加载优先级和生命周期：
+
+| 层级 | 位置 | 容量 | 加载策略 | 升降级条件 |
+|------|------|------|----------|-----------|
+| **HOT** | `LEARNINGS.md` | ≤25 条（project-specific） | 每次 session-start 自动加载 | 晋升条件：Recurrence≥2 或 Priority=high |
+| **WARM** | `ARCHIVED_LEARNINGS.md` | 不限 | 需要时 grep 加载 | 降级条件：Status=fixed + >30 天，或 project-specific 超 25 条 |
+| **COLD** | 历史归档（手动清理） | 不限 | 仅显式查询时加载 | 归档条件：降级 + 30 天无引用 |
+
+**升降级规则：**
+- 同一 Pattern-Key 出现 3 次（Recurrence-Count=3）→ 触发自动化预防（lint 规则/guard/测试）
+- cross-project / opencode-self Scope 永不归档
+- Priority=high 或 Recurrence≥2 的条目跳过归档
+
 **晋升路由**：根据 learning 领域将条目写入对应目标文件，而非全局写入 AGENTS.md：
 - 与某 skill 相关 → 该 skill 的 SKILL.md 常见陷阱表
 - 与某 agent 相关 → 该 agent 的 .md 文件
