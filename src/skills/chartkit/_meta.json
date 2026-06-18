@@ -1,0 +1,19 @@
+{
+  "slug": "chartkit",
+  "version": "0.4.1",
+  "name": "chartkit",
+  "description": "从预设模板生成论文级图表，支持 bar/line/scatter/scatter3d/box/violin/heatmap/forest/histogram/pie 等类型和自定义参数。非标准格式数据必须先提取为 JSON 再输入。",
+  "tags": [
+    "figure",
+    "matplotlib",
+    "scientific",
+    "visualization"
+  ],
+  "publishedAt": 1781588408279,
+  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
+  "excludeFiles": [
+    "scripts/test-figure.py",
+    "chartkit.json",
+    "packager.json"
+  ]
+}
