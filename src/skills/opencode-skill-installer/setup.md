@@ -258,7 +258,7 @@ updateOpencodeConfig(name, 'global', true);
 
 ### 安装后 opencode 中不显示？
 
-检查 `.opencode/opencode.json`（项目）或 `~/.config/opencode/opencode.jsonc`（全局）中 `skills.<技能名>` 是否为 `"allow"`。如果缺失，运行 `updateOpencodeConfig(skillName, scope)` 自动补全。
+检查技能目录是否存在（项目：`.opencode/skills/<技能名>/`，全局：`~/.config/opencode/skills/<技能名>/`）且含 `SKILL.md`。技能通过 `.opencode/skills/*/` 自动发现加载，无需配置权限条目。
 
 ### 项目安装和全局安装有什么区别？
 
@@ -284,7 +284,7 @@ updateOpencodeConfig(name, 'global', true);
 ### 如何确认安装成功？
 
 ```bash
-node .opencode/skills/opencode-skill-installer/scripts/install.mjs verify-install --name <技能名> --scope <project|global>
+node scripts/install.mjs verify-install --name <技能名> --scope <project|global>
 ```
 
 输出 `{ "pass": true, ... }` 即安装正确。

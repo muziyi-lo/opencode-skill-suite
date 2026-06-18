@@ -1,11 +1,17 @@
 {
   "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
   "slug": "opencode-skill-installer",
-  "version": "2.5.1",
-  "publishedAt": 1781144617217,
+  "version": "3.0.0",
+  "publishedAt": 1781801442598,
   "name": "OpenCode Skill Installer",
   "displayName": "技能安装器",
-  "description": "从本地 zip 包解压并安装 AI 技能到 OpenCode，支持项目与全局两种路径，提供查询与卸载功能。必须先展示安装确认行，各项步骤需用户逐一确认。",
+  "description": "安装/升级/降级/卸载 AI 技能，支持版本对比和项目/全局路径。关键步骤用户确认后执行。",
+  "requires": [
+    "bash",
+    "edit",
+    "skill",
+    "external_directory"
+  ],
   "license": "MIT",
   "tags": [
     "installer",

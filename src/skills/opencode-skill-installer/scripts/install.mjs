@@ -3,10 +3,10 @@
  * opencode-skill-installer — Node.js 操作库 + CLI
  *
  * 用法:
- *   node src/install.mjs test-skill-source --path <path>
- *   node src/install.mjs get-skill-name --dir <dir> --zip <zip> --name <name>
- *   node src/install.mjs verify-integrity --path <skillDir>
- *   node src/install.mjs verify-install --name <skillName> --scope <project|global>
+ *   node scripts/install.mjs test-skill-source --path <path>
+ *   node scripts/install.mjs get-skill-name --dir <dir> --zip <zip> --name <name>
+ *   node scripts/install.mjs verify-integrity --path <skillDir>
+ *   node scripts/install.mjs verify-install --name <skillName> --scope <project|global>
  */
 
 import fs from 'node:fs';
@@ -16,17 +16,33 @@ import { spawnSync } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/** 目标项目根目录，默认为 CWD。自举安装时通过 setTargetRoot() 或 CLI --target 覆盖 */
+let targetRoot = process.cwd();
+export function setTargetRoot(root) { targetRoot = root; }
+function op(rel) { return path.join(targetRoot, rel); }
+
 // ─── 检测结构 ───────────────────────────────────────────────────
 export function testSkillSource(sourcePath) {
   const isZip = sourcePath.endsWith('.zip');
   let basePath = sourcePath;
 
   if (isZip) {
-    const tmpDir = path.join('.opencode', '.tmp', `detect_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
-    extractZip(sourcePath, tmpDir);
-    basePath = tmpDir;
+    const tmpDir = op(path.join('.opencode', '.tmp', `detect_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`));
+    try {
+      extractZip(sourcePath, tmpDir);
+      basePath = tmpDir;
+      return buildSourceResult(isZip, basePath);
+    } finally {
+      if (basePath !== sourcePath && fs.existsSync(tmpDir)) {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    }
   }
 
+  return buildSourceResult(isZip, basePath);
+}
+
+function buildSourceResult(isZip, basePath) {
   const result = {
     type: isZip ? 'zip' : 'directory',
     isFlat: false,
@@ -37,17 +53,18 @@ export function testSkillSource(sourcePath) {
   };
 
   result.isFlat = fs.existsSync(path.join(basePath, 'SKILL.md'));
-  result.skillDirs = fs.readdirSync(basePath)
-    .filter(d => fs.statSync(path.join(basePath, d)).isDirectory())
-    .filter(d => fs.existsSync(path.join(basePath, d, 'SKILL.md')))
-    .map(d => path.join(basePath, d));
+  try {
+    result.skillDirs = fs.readdirSync(basePath)
+      .filter(d => fs.statSync(path.join(basePath, d)).isDirectory())
+      .filter(d => fs.existsSync(path.join(basePath, d, 'SKILL.md')))
+      .map(d => path.join(basePath, d));
+  } catch {
+    result.skillDirs = [];
+  }
   result.hasAgents = fs.existsSync(path.join(basePath, 'agents'));
   result.hasCommands = fs.existsSync(path.join(basePath, 'commands'));
   result.hasScripts = fs.existsSync(path.join(basePath, 'scripts'));
-
-  if (isZip && basePath !== sourcePath) {
-    fs.rmSync(basePath, { recursive: true, force: true });
-  }
+  result.hasPlugins = fs.existsSync(path.join(basePath, 'plugins'));
 
   return result;
 }
@@ -120,42 +137,76 @@ export function compareSkillVersion(v1, v2) {
 }
 
 // ─── 复制技能到目标 ─────────────────────────────────────────────
-export function copySkillToTarget(sourcePath, targetBase, skillName) {
+export function copySkillToTarget(sourcePath, targetBase, skillName, force = false) {
   const target = path.join(targetBase, skillName);
   if (fs.existsSync(target)) {
+    if (!force) return { conflict: true, target };
     fs.rmSync(target, { recursive: true, force: true });
   }
   fs.cpSync(sourcePath, target, { recursive: true, force: true });
-  return target;
+  return { conflict: false, target };
 }
 
 // ─── 部署命令文件 ────────────────────────────────────────────────
-export function deployCommandFiles(sourceCommandsDir, scope) {
+export function deployCommandFiles(sourceCommandsDir, scope, force = false) {
   const cmdFiles = fs.readdirSync(sourceCommandsDir).filter(f => f.endsWith('.md'));
   const cmdTarget = scope === 'project'
-    ? '.opencode/commands'
+    ? op('.opencode/commands')
     : path.join(getHomeDir(), '.config', 'opencode', 'commands');
 
   if (!fs.existsSync(cmdTarget)) {
     fs.mkdirSync(cmdTarget, { recursive: true });
   }
 
-  const deployed = [];
+  const conflicts = [];
   for (const file of cmdFiles) {
     const dest = path.join(cmdTarget, file);
     if (fs.existsSync(dest)) {
-      console.warn(`命令已存在: ${file} — 等待 AI 确认覆盖`);
+      if (!force) { conflicts.push(file); continue; }
     }
     fs.copyFileSync(path.join(sourceCommandsDir, file), dest);
-    deployed.push(file);
   }
-  return deployed;
+  return { deployed: force ? cmdFiles : cmdFiles.filter(f => !conflicts.includes(f)), conflicts };
+}
+
+// ─── 部署插件文件 ────────────────────────────────────────────────
+export function deployPluginFiles(sourcePluginsDir, force = false) {
+  const pluginFiles = fs.readdirSync(sourcePluginsDir).filter(f => f.endsWith('.ts'));
+  const pluginTarget = op('.opencode/plugins');
+
+  if (!fs.existsSync(pluginTarget)) {
+    fs.mkdirSync(pluginTarget, { recursive: true });
+  }
+
+  const conflicts = [];
+  for (const file of pluginFiles) {
+    const dest = path.join(pluginTarget, file);
+    if (fs.existsSync(dest)) {
+      if (!force) { conflicts.push(file); continue; }
+    }
+    fs.copyFileSync(path.join(sourcePluginsDir, file), dest);
+  }
+  return { deployed: force ? pluginFiles : pluginFiles.filter(f => !conflicts.includes(f)), conflicts };
+}
+
+// ─── 清理已部署插件 ──────────────────────────────────────────────
+export function removeDeployedPlugins(pluginNames) {
+  const pluginDir = op('.opencode/plugins');
+  const removed = [];
+  for (const name of pluginNames) {
+    const fp = path.join(pluginDir, name);
+    if (fs.existsSync(fp)) {
+      fs.rmSync(fp, { force: true });
+      removed.push(name);
+    }
+  }
+  return removed;
 }
 
 // ─── 清理已部署命令 ─────────────────────────────────────────────
 export function removeDeployedCommands(commandNames, scope) {
   const cmdDir = scope === 'project'
-    ? '.opencode/commands'
+    ? op('.opencode/commands')
     : path.join(getHomeDir(), '.config', 'opencode', 'commands');
 
   const removed = [];
@@ -169,46 +220,53 @@ export function removeDeployedCommands(commandNames, scope) {
   return removed;
 }
 
-// ─── 更新 opencode.json[c] ──────────────────────────────────────
+// ─── 更新 opencode.json[c]（仅清理无效格式，不写入权限——默认 *:*:allow 已覆盖）───
 export function updateOpencodeConfig(skillName, scope, remove = false) {
   const cfgPath = scope === 'project'
-    ? '.opencode/opencode.json'
+    ? op('.opencode/opencode.json')
     : path.join(getHomeDir(), '.config', 'opencode', 'opencode.jsonc');
 
   let cfg = {};
   if (fs.existsSync(cfgPath)) {
-    cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-  }
-
-  if (!cfg.skills) cfg.skills = {};
-
-  if (remove) {
-    delete cfg.skills[skillName];
+    cfg = readConfigSafe(cfgPath);
   } else {
-    cfg.skills[skillName] = 'allow';
+    fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf-8');
+    return { created: true };
   }
 
-  // 自动清理无效的 agents 和 commands 键（非 schema 合法顶层键）
-  if (cfg.agents) {
-    const removedAgents = cfg.agents;
-    delete cfg.agents;
-    console.warn(`已移除无效的 agents 条目：${JSON.stringify(removedAgents)}`);
-    console.warn('代理通过 .opencode/agents/*.md 文件自动发现，无需在 opencode.json 中注册');
-  }
-  if (cfg.commands) {
-    const removedCmds = cfg.commands;
-    delete cfg.commands;
-    console.warn(`已移除无效的 commands 条目：${JSON.stringify(removedCmds)}`);
-    console.warn('命令通过 .opencode/commands/*.md 文件自动发现，无需在 opencode.json 中注册');
+  let changed = false;
+
+  // 清理旧格式 skills.<name> 对象残留（V2 无效——skills 应为 string[]）
+  if (cfg.skills && typeof cfg.skills === 'object' && !Array.isArray(cfg.skills)) {
+    if (cfg.skills[skillName]) { delete cfg.skills[skillName]; changed = true; }
+    if (Object.keys(cfg.skills).length === 0) { delete cfg.skills; changed = true; }
   }
 
-  fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf-8');
+  // 卸载：移除 permissions 数组中对应 deny/allow 条目
+  if (remove && Array.isArray(cfg.permissions)) {
+    const before = cfg.permissions.length;
+    cfg.permissions = cfg.permissions.filter(r => !(r.action === 'skill' && r.resource === skillName));
+    if (cfg.permissions.length !== before) changed = true;
+    if (cfg.permissions.length === 0) { delete cfg.permissions; changed = true; }
+  }
+
+  // 清理无效的 agents/commands 键（仅当有其他变更时才随带清理，不单独触发保存）
+  if (changed) {
+    if (cfg.agents) delete cfg.agents;
+    if (cfg.commands) delete cfg.commands;
+  }
+
+  if (changed) {
+    fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf-8');
+  }
+
+  return { changed };
 }
 
 // ─── 卸载技能目录 ────────────────────────────────────────────────
 export function removeSkillDirectory(skillName, scope) {
   const dir = scope === 'project'
-    ? path.join('.opencode', 'skills', skillName)
+    ? op(path.join('.opencode', 'skills', skillName))
     : path.join(getHomeDir(), '.config', 'opencode', 'skills', skillName);
 
   if (fs.existsSync(dir)) {
@@ -221,7 +279,7 @@ export function removeSkillDirectory(skillName, scope) {
 // ─── 列出已安装技能 ─────────────────────────────────────────────
 export function getInstalledSkills(scope) {
   const base = scope === 'project'
-    ? path.join('.opencode', 'skills')
+    ? op('.opencode/skills')
     : path.join(getHomeDir(), '.config', 'opencode', 'skills');
 
   if (!fs.existsSync(base)) return [];
@@ -234,9 +292,43 @@ export function getInstalledSkills(scope) {
   });
 }
 
+// ─── 清理 permissions 中已不存在的技能条目 ───────────────────────
+export function cleanStaleConfigEntries(scope) {
+  const cfgPath = scope === 'project'
+    ? op('.opencode/opencode.json')
+    : path.join(getHomeDir(), '.config', 'opencode', 'opencode.jsonc');
+
+  if (!fs.existsSync(cfgPath)) return [];
+
+  let cfg;
+  try { cfg = readConfigSafe(cfgPath); }
+  catch { return []; }
+
+  const permissions = cfg.permissions;
+  if (!Array.isArray(permissions) || permissions.length === 0) return [];
+
+  const installed = getInstalledSkills(scope);
+  const removed = [];
+
+  const filtered = permissions.filter(r => {
+    if (r.action !== 'skill') return true;
+    if (installed.includes(r.resource)) return true;
+    removed.push(r.resource);
+    return false;
+  });
+
+  if (removed.length > 0) {
+    cfg.permissions = filtered;
+    if (cfg.permissions.length === 0) delete cfg.permissions;
+    fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf-8');
+  }
+
+  return removed;
+}
+
 // ─── 清理临时目录 ────────────────────────────────────────────────
 export function clearTempDirectory() {
-  const tmp = path.join('.opencode', '.tmp');
+  const tmp = op('.opencode/.tmp');
   if (fs.existsSync(tmp)) {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -307,7 +399,7 @@ export function verifyIntegrity(sourceDir) {
 // ─── §7b 安装后验证 ──────────────────────────────────────────────
 export function verifyInstall(skillName, scope) {
   const base = scope === 'project'
-    ? path.join('.opencode', 'skills', skillName)
+    ? op(path.join('.opencode', 'skills', skillName))
     : path.join(getHomeDir(), '.config', 'opencode', 'skills', skillName);
 
   const checks = [];
@@ -327,22 +419,23 @@ export function verifyInstall(skillName, scope) {
   const metaOk = !fs.existsSync(metaPath) || !!getSkillVersion(metaPath);
   checks.push({ name: '_meta.json 可读', pass: metaOk, actual: metaOk ? 'OK' : '解析失败' });
 
-  // opencode.json 已配置
-  const cfgPath = '.opencode/opencode.json';
-  let cfgOk = false;
-  if (fs.existsSync(cfgPath)) {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-      cfgOk = cfg?.skills?.[skillName] === 'allow';
-    } catch { cfgOk = false; }
+  // 技能目录完整（SKILL.md + 关键文件存在，默认 *:*:allow 已覆盖，无需检查权限配置）
+
+  // 配套插件已部署
+  const hasPlugins = fs.existsSync(path.join(base, 'plugins'));
+  if (hasPlugins) {
+    const pluginTarget = op('.opencode/plugins');
+    const pluginFiles = fs.readdirSync(path.join(base, 'plugins')).filter(f => f.endsWith('.ts'));
+    const deployed = pluginFiles.filter(f => fs.existsSync(path.join(pluginTarget, f)));
+    const pluginsOk = deployed.length === pluginFiles.length;
+    checks.push({ name: '配套插件已部署', pass: pluginsOk, actual: `${deployed.length}/${pluginFiles.length}` });
   }
-  checks.push({ name: 'opencode.json 已配置', pass: cfgOk, actual: cfgOk ? skillName + '=allow' : '未配置或缺失' });
 
   // 配套命令已部署
   const hasCommands = fs.existsSync(path.join(base, 'commands'));
   if (hasCommands) {
     const cmdTarget = scope === 'project'
-      ? '.opencode/commands'
+      ? op('.opencode/commands')
       : path.join(getHomeDir(), '.config', 'opencode', 'commands');
     const cmdFiles = fs.readdirSync(path.join(base, 'commands')).filter(f => f.endsWith('.md'));
     const deployed = cmdFiles.filter(f => fs.existsSync(path.join(cmdTarget, f)));
@@ -366,14 +459,21 @@ function getHomeDir() {
   return process.env.USERPROFILE || process.env.HOME || '.';
 }
 
-function extractZip(zipPath, destDir) {
+function readConfigSafe(cfgPath) {
+  const raw = fs.readFileSync(cfgPath, 'utf-8');
+  try { return JSON.parse(raw); } catch {
+    return JSON.parse(raw.replace(/,\s*([}\]])/g, '$1'));
+  }
+}
+
+export function extractZip(zipPath, destDir) {
   fs.mkdirSync(destDir, { recursive: true });
   const isWin = process.platform === 'win32';
 
   const tools = isWin
     ? [
-        // Win: powershell Expand-Archive 最通用
-        { cmd: 'powershell', args: ['-NoProfile', '-Command', `Expand-Archive -Path '${zipPath}' -DestinationPath '${destDir}' -Force`] },
+        // Win: powershell Expand-Archive 最通用（-NoProfile 跳过执行策略检查）
+        { cmd: 'powershell', args: ['-ExecutionPolicy', 'Bypass', '-NoProfile', '-Command', `Expand-Archive -Path '${zipPath}' -DestinationPath '${destDir}' -Force`] },
         // 回退 7z
         { cmd: '7z', args: ['x', zipPath, `-o${destDir}`, '-y'] },
       ]
@@ -401,23 +501,39 @@ function extractZip(zipPath, destDir) {
 
 // ─── CLI 模式 ────────────────────────────────────────────────────
 function main() {
-  const args = process.argv.slice(2);
+  let args = process.argv.slice(2);
+
+  // --target 指定目标项目根目录（自举安装用），被消费后从 args 移除
+  const targetIdx = args.indexOf('--target');
+  if (targetIdx >= 0 && args[targetIdx + 1]) {
+    setTargetRoot(path.resolve(args[targetIdx + 1]));
+    args = args.filter((_, i) => i !== targetIdx && i !== targetIdx + 1);
+  }
+
   const cmd = args[0];
 
   if (!cmd) {
-    console.log(`
-用法: node src/install.mjs <command> [options]
+     console.log(`
+ 用法: node scripts/install.mjs <command> [options] [--target <path>]
 
-命令:
-  test-skill-source    --path <p>       检测源结构
-  get-skill-name       --dir <d> [--zip <z>] [--name <n>]  提取技能名
-  get-skill-version    --path <p>       读取版本
-  compare-version      --v1 <a> --v2 <b>  版本对比
-  verify-integrity     --path <dir>     §7a 源包完整性验证
-  verify-install       --name <n> --scope <s>  §7b 安装后验证
-  get-installed        --scope <s>      列出已安装技能
-  clear-temp                             清理临时目录
-`);
+ 命令:
+   test-skill-source    --path <p>       检测源结构
+   get-skill-name       --dir <d> [--zip <z>] [--name <n>]  提取技能名
+   get-skill-version    --path <p>       读取版本
+   compare-version      --v1 <a> --v2 <b>  版本对比
+   verify-integrity     --path <dir>     §7a 源包完整性验证
+   verify-install       --name <n> --scope <s>  §7b 安装后验证
+   get-installed        --scope <s>      列出已安装技能
+   copy-skill           --source <p> --name <n> --scope <s>  复制技能到目标
+   update-config        --name <n> --scope <s> [--remove]  更新配置
+   deploy-commands      --source <p> --scope <s> [--force]  部署命令文件
+   deploy-plugins       --source <p> [--force]             部署插件文件
+   clean-stale          --scope <s>      清理 config 中已不存在的技能条目
+   clear-temp                             清理临时目录
+
+ 全局选项:
+   --target <path>     指定目标项目根目录（默认 CWD）。自举安装时使用
+ `);
     return;
   }
 
@@ -468,6 +584,52 @@ function main() {
       const scope = flag('--scope') || 'project';
       const list = getInstalledSkills(scope);
       console.log(list.length ? list.join('\n') : '(none)');
+      break;
+    }
+    case 'clean-stale': {
+      const scope = flag('--scope') || 'project';
+      const removed = cleanStaleConfigEntries(scope);
+      if (removed.length > 0) {
+        console.log(`已清理 stale 条目: ${removed.join(', ')}`);
+      } else {
+        console.log('无 stale 条目');
+      }
+      break;
+    }
+    case 'copy-skill': {
+      const source = flag('--source');
+      const scope = flag('--scope') || 'project';
+      const name = flag('--name');
+      if (!source || !name) { console.error('需 --source --name'); process.exit(1); }
+      const targetBase = scope === 'project'
+        ? op('.opencode/skills')
+        : path.join(getHomeDir(), '.config', 'opencode', 'skills');
+      const result = copySkillToTarget(source, targetBase, name);
+      console.log(JSON.stringify({ copied: !result.conflict, ...result }));
+      break;
+    }
+    case 'update-config': {
+      const name = flag('--name');
+      const scope = flag('--scope') || 'project';
+      const remove = args.includes('--remove');
+      if (!name) { console.error('需 --name'); process.exit(1); }
+      const result = updateOpencodeConfig(name, scope, remove);
+      console.log(JSON.stringify(result));
+      break;
+    }
+    case 'deploy-commands': {
+      const source = flag('--source');
+      const scope = flag('--scope') || 'project';
+      const force = args.includes('--force');
+      if (!source) { console.error('需 --source'); process.exit(1); }
+      console.log(JSON.stringify(deployCommandFiles(source, scope, force)));
+      break;
+    }
+    case 'deploy-plugins': {
+      const source = flag('--source');
+      const force = args.includes('--force');
+      if (!source) { console.error('需 --source'); process.exit(1); }
+      console.log(JSON.stringify(deployPluginFiles(source, force)));
       break;
     }
     case 'clear-temp':
