@@ -1,5 +1,11 @@
 # Changelog — orchestration-patterns
 
+## v0.2.1 (2026-06-22)
+
+- **新增**: decision.md 子代理选择表（explore/thinker/worker/critic/vision/skill-review），明确各自的适用场景和局限
+- **新增**: decision.md 结果验证表，定义子代理返回异常信号时的应对策略（换代理重跑/魔鬼代言人/修复重跑）
+- **新增**: decision.md 故障模式说明——explore 返回"未找到"时降级为 thinker 二次确认
+
 ## v0.2.0 (2026-06-20)
 
 - **重构**: 技能从 thinker 分析模板重新定位为主代理编排模式库，目录从 `thinker-patterns/` 重命名为 `orchestration-patterns/`
