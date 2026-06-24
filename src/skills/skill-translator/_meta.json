@@ -1,0 +1,8 @@
+{
+  "slug": "skill-translator",
+  "version": "0.1.1",
+  "name": "skill-translator",
+  "description": "中英互译技能，保持规则力度不变，不译代码/路径/schema。翻译后调用 creator 审查。",
+  "tags": ["translate", "i18n", "skill"],
+  "excludeFiles": []
+}
