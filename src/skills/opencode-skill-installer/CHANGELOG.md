@@ -1,5 +1,13 @@
 # Changelog — opencode-skill-installer
 
+## v3.0.2 (2026-06-24)
+
+- **修复**: `syncDeployedFiles` 源目录不存在时静默返回空 → 加 stderr `[WARN]` 输出路径，AI 立即感知路径错误
+- **文档**: §0 命令示例 CWD 矛盾 — `node scripts/install.mjs` 强迫 CWD=安装器目录，与"假设 CWD=项目根"冲突。改为 `<installer>/scripts/install.mjs`，CWD 始终为项目根
+- **审查**: AGENTS.md 审查修复 — SQL 查询从 45 行压缩为 1 行，目录结构表改为行为式路径，日志压缩为 1 行；共 159→107 行
+
+## v3.0.1 (2026-06-24)
+
 ## v3.0.0 (2026-06-18)
 
 - **重构**: `updateOpencodeConfig()` 不再写入 `permission.skill.<name> = "allow"`（默认 `*:*:allow` 已覆盖），仅保留旧格式清理

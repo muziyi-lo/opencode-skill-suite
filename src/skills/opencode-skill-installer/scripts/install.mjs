@@ -25,21 +25,18 @@ function op(rel) { return path.join(targetRoot, rel); }
 export function testSkillSource(sourcePath) {
   const isZip = sourcePath.endsWith('.zip');
   let basePath = sourcePath;
+  let extractedPath = null;
 
   if (isZip) {
     const tmpDir = op(path.join('.opencode', '.tmp', `detect_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`));
-    try {
-      extractZip(sourcePath, tmpDir);
-      basePath = tmpDir;
-      return buildSourceResult(isZip, basePath);
-    } finally {
-      if (basePath !== sourcePath && fs.existsSync(tmpDir)) {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
-      }
-    }
+    extractZip(sourcePath, tmpDir);
+    basePath = tmpDir;
+    extractedPath = tmpDir;
   }
 
-  return buildSourceResult(isZip, basePath);
+  const result = buildSourceResult(isZip, basePath);
+  result.extractedPath = extractedPath;
+  return result;
 }
 
 function buildSourceResult(isZip, basePath) {
@@ -220,6 +217,90 @@ export function removeDeployedCommands(commandNames, scope) {
   return removed;
 }
 
+// ─── 部署类型映射（技能子目录 → 共享目标目录）─────────────────────────
+const DEPLOYABLE_TYPES = {
+  commands: { ext: '.md' },
+  plugins: { ext: '.ts' },
+  agents: { ext: '.md' },
+};
+
+/**
+ * 获取某部署类型在旧技能目录的快照文件列表
+ */
+export function getDeployedFiles(skillDir, type) {
+  const dir = path.join(skillDir, type);
+  if (!fs.existsSync(dir)) return [];
+  const cfg = DEPLOYABLE_TYPES[type];
+  return fs.readdirSync(dir).filter(f => !cfg?.ext || f.endsWith(cfg.ext));
+}
+
+/**
+ * 清理旧版遗留的部署文件（旧有新版无）
+ * 从共享目录删除属于本技能的旧文件，不影响别的技能
+ */
+function removeStaleDeployed(oldFiles, newFiles, type, scope) {
+  const stale = oldFiles.filter(f => !newFiles.includes(f));
+  if (stale.length === 0) return [];
+
+  if (type === 'commands') return removeDeployedCommands(stale, scope);
+  if (type === 'plugins') return removeDeployedPlugins(stale);
+
+  // agents
+  const agentDir = op('.opencode/agents');
+  const removed = [];
+  for (const f of stale) {
+    const fp = path.join(agentDir, f);
+    if (fs.existsSync(fp)) { fs.rmSync(fp, { force: true }); removed.push(f); }
+  }
+  return removed;
+}
+
+/**
+ * 完整 sync 一个部署类型：
+ *   ① 清理旧版残留 → ② 部署新版文件
+ *
+ * @param {string[]} oldFiles    旧版快照文件列表（getDeployedFiles 输出）
+ * @param {string}   newTypeDir  新版某类型目录（新技能目录下的 commands/ 等）
+ * @param {string}   type        'commands' | 'plugins' | 'agents'
+ * @param {string}   scope       'project' | 'global'
+ * @param {boolean}  force       新装=true覆盖/升级重装=true/升级走sync时自动force
+ * @returns {{ removed: string[], deployed: string[] }}
+ */
+export function syncDeployedFiles(oldFiles, newTypeDir, type, scope, force = false) {
+  if (!fs.existsSync(newTypeDir)) {
+    process.stderr.write(`[WARN] sync-deployed: 源目录不存在: ${newTypeDir}，跳过类型 ${type}\n`);
+    return { removed: removeStaleDeployed(oldFiles, [], type, scope), deployed: [] };
+  }
+  const newFiles = fs.readdirSync(newTypeDir).filter(f => {
+      const cfg = DEPLOYABLE_TYPES[type];
+      return !cfg?.ext || f.endsWith(cfg.ext);
+    });
+
+  // ① 清理旧版残留
+  const removed = removeStaleDeployed(oldFiles, newFiles, type, scope);
+
+  // ② 部署新版
+  let deployed = [];
+  if (newFiles.length > 0) {
+    if (type === 'commands') {
+      const r = deployCommandFiles(newTypeDir, scope, force);
+      deployed = r.deployed;
+    } else if (type === 'plugins') {
+      const r = deployPluginFiles(newTypeDir, force);
+      deployed = r.deployed;
+    } else if (type === 'agents') {
+      const agentTarget = op('.opencode/agents');
+      if (!fs.existsSync(agentTarget)) fs.mkdirSync(agentTarget, { recursive: true });
+      for (const f of newFiles) {
+        fs.copyFileSync(path.join(newTypeDir, f), path.join(agentTarget, f));
+      }
+      deployed = newFiles;
+    }
+  }
+
+  return { removed, deployed };
+}
+
 // ─── 更新 opencode.json[c]（仅清理无效格式，不写入权限——默认 *:*:allow 已覆盖）───
 export function updateOpencodeConfig(skillName, scope, remove = false) {
   const cfgPath = scope === 'project'
@@ -250,11 +331,9 @@ export function updateOpencodeConfig(skillName, scope, remove = false) {
     if (cfg.permissions.length === 0) { delete cfg.permissions; changed = true; }
   }
 
-  // 清理无效的 agents/commands 键（仅当有其他变更时才随带清理，不单独触发保存）
-  if (changed) {
-    if (cfg.agents) delete cfg.agents;
-    if (cfg.commands) delete cfg.commands;
-  }
+  // 清理无效的 agents/commands 键（无论是否有其他变更都执行）
+  if (cfg.agents) { delete cfg.agents; changed = true; }
+  if (cfg.commands) { delete cfg.commands; changed = true; }
 
   if (changed) {
     fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf-8');
@@ -528,8 +607,10 @@ function main() {
    update-config        --name <n> --scope <s> [--remove]  更新配置
    deploy-commands      --source <p> --scope <s> [--force]  部署命令文件
    deploy-plugins       --source <p> [--force]             部署插件文件
-   clean-stale          --scope <s>      清理 config 中已不存在的技能条目
-   clear-temp                             清理临时目录
+    clean-stale          --scope <s>      清理 config 中已不存在的技能条目
+    get-deployed-files   --dir <d> --type <t>  快照技能某部署类型的文件列表
+    sync-deployed        --old-files <json> --source <p> --type <t> [--scope <s>] [--force]  完整 sync（清理残留+部署新版）
+    clear-temp                             清理临时目录
 
  全局选项:
    --target <path>     指定目标项目根目录（默认 CWD）。自举安装时使用
@@ -604,7 +685,7 @@ function main() {
       const targetBase = scope === 'project'
         ? op('.opencode/skills')
         : path.join(getHomeDir(), '.config', 'opencode', 'skills');
-      const result = copySkillToTarget(source, targetBase, name);
+      const result = copySkillToTarget(source, targetBase, name, args.includes('--force'));
       console.log(JSON.stringify({ copied: !result.conflict, ...result }));
       break;
     }
@@ -630,6 +711,24 @@ function main() {
       const force = args.includes('--force');
       if (!source) { console.error('需 --source'); process.exit(1); }
       console.log(JSON.stringify(deployPluginFiles(source, force)));
+      break;
+    }
+    case 'get-deployed-files': {
+      const skillDir = flag('--dir');
+      const type = flag('--type');
+      if (!skillDir || !type) { console.error('需 --dir --type'); process.exit(1); }
+      console.log(JSON.stringify(getDeployedFiles(skillDir, type)));
+      break;
+    }
+    case 'sync-deployed': {
+      const oldFilesRaw = flag('--old-files');
+      const src = flag('--source');
+      const type = flag('--type');
+      const scope = flag('--scope') || 'project';
+      const force = args.includes('--force');
+      if (!oldFilesRaw || !src || !type) { console.error('需 --old-files --source --type'); process.exit(1); }
+      const oldFiles = JSON.parse(oldFilesRaw);
+      console.log(JSON.stringify(syncDeployedFiles(oldFiles, src, type, scope, force)));
       break;
     }
     case 'clear-temp':

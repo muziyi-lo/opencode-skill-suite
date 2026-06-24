@@ -1,7 +1,7 @@
 ---
 name: opencode-skill-installer
 slug: opencode-skill-installer
-version: 3.0.0
+version: 3.0.2
 description: 安装/升级/降级/卸载 AI 技能，支持版本对比和项目/全局路径。关键步骤用户确认后执行。
 ---
 
@@ -12,13 +12,13 @@ description: 安装/升级/降级/卸载 AI 技能，支持版本对比和项目
 ## 核心规则
 
 ### 0. 命令快速参照
-所有脚本操作都有专用 CLI 入口，**不要读 `install.mjs` 源码找命令**。完整列表在 `references/quickref.md`，关键命令（以下假设 CWD 为目标项目根目录，所有路径操作基于 CWD；自举安装时用 `--target <path>` 覆盖目标项目根目录）：
+所有脚本操作都有专用 CLI 入口，**不要读 `install.mjs` 源码找命令**。完整列表在 `references/quickref.md`，关键命令（**CWD 始终为目标项目根目录**，`<installer>` 替换为 `.opencode/skills/opencode-skill-installer`；自举安装时用 `--target <path>` 覆盖目标项目根目录）：
 ```bash
-node scripts/install.mjs copy-skill --source <p> --name <n> --scope <s> --target <project>
-node scripts/install.mjs update-config --name <n> --scope <s> --target <project>
-node scripts/install.mjs deploy-commands --source <p> --scope <s> [--force] --target <project>
-node scripts/install.mjs deploy-plugins --source <p> [--force] --target <project>
-node scripts/install.mjs clean-stale --scope <s> --target <project>
+node <installer>/scripts/install.mjs copy-skill --source <p> --name <n> [--scope <s>] [--target <project>]
+node <installer>/scripts/install.mjs update-config --name <n> [--scope <s>] [--target <project>]
+node <installer>/scripts/install.mjs deploy-commands --source <p> [--scope <s>] [--force] [--target <project>]
+node <installer>/scripts/install.mjs deploy-plugins --source <p> [--force] [--target <project>]
+node <installer>/scripts/install.mjs clean-stale [--scope <s>] [--target <project>]
 ```
 
 ### 0a. 外来包风险提示
@@ -84,20 +84,21 @@ node scripts/install.mjs clean-stale --scope <s> --target <project>
 
 | 步骤 | 操作 | 用户确认？ | 命令参考 |
 |------|------|-----------|---------|
-| ① | 调用 `test-skill-source --path <zip>` 自动解压到 `.opencode/.tmp/` 并检测结构，无需手动操作。解压后结构检测结果直接返回 | 否 | `test-skill-source --path <p>` |
+| ① | 调用 `test-skill-source --path <zip>` 自动解压到 `.opencode/.tmp/` 并检测结构，返回结果含 `extractedPath` 供下游步骤使用。解压目录保留至步骤 ⑪ 统一清理。单独调用时用 `clear-temp` 手动清理 | 否 | `test-skill-source --path <p>` |
 | ② | 检测结构 + 读取 frontmatter，展示摘要（技能名、版本、结构类型、有无 agent、有无命令、有无 scripts） | **是 — 信息确认** | `test-skill-source` 已含检测结果；`get-skill-name` / `get-skill-version` 辅助提取 |
 | ③ | 询问安装位置（`project` / `global`），默认 `project` | **是 — 位置选择** | — |
 | ④a | 同名检测：按 `name` 字段扫描已安装技能，不限于当前 slug。未匹配 → 新安装进步骤 ⑤；匹配且目录名≠slug → 先问清理旧目录再进 ④b；匹配且目录名=slug → 直接进 ④b | **是 — 若 slug 迁移则询问清理** | 扫描 `.opencode/skills/*/SKILL.md` frontmatter |
 | ④b | 版本对比：读取已安装版 version，展示对比表，让用户选择升级/重装/降级/跳过 | **是 — 版本选择** | `compareSkillVersion()` |
 | ⑤ | 执行源包完整性验证（§7a），不一致则拦截报错 | 否 | 见 §7a 表格 |
+| ⑤b | **更新专用：部署快照** — 升级/重装时，在执行步骤⑥前先对旧技能目录拍照：逐个扫描 `commands/`、`plugins/`、`agents/` 等部署目录，记录旧版文件列表。新装跳过 | 否 | `getDeployedFiles()` |
 | ⑥ | 复制到对应路径 | 否 | `copySkillToTarget()` |
 | ⑦ | 清理旧格式配置残留（`skills` 对象格式、无效 `agents`/`commands` 键）。默认 `*:*:allow` 已涵盖新技能权限，无需显式写入 allow | 否 | `updateOpencodeConfig()` |
-| ⑧ | 若有 `agents/`，复制 `.md` 到 `.opencode/agents/`，已存在则询问覆盖 | **是 — 覆盖 agent？** | `fs.cpSync()` |
-| ⑨ | 若有 `commands/`，复制 `.md` 到对应命令目录（项目级：`.opencode/commands/`；全局级：`~/.config/opencode/commands/`），已存在则询问覆盖 | **是 — 覆盖命令？** | `deployCommandFiles()` |
-| ⑩ | 若有 `plugins/`，复制 `.ts` 到 `.opencode/plugins/`，已存在则询问覆盖 | **是 — 覆盖插件？** | `deployPluginFiles()` |
+| ⑧ | 若有 `agents/`，执行 **sync**：先删残留（旧有新版无）→ 再部署全套新版文件。升级/重装时 force 批量处理，新装时逐个确认 | 新装**是** — 覆盖 agent？ | `sync-deployed --old-files <json> --source <agentsDir> --type agents [--force]` |
+| ⑨ | 若有 `commands/`，执行 **sync**：同上 | 新装**是** — 覆盖命令？ | `sync-deployed --old-files <json> --source <commandsDir> --type commands --scope <s> [--force]` |
+| ⑩ | 若有 `plugins/`，执行 **sync**：同上 | 新装**是** — 覆盖插件？ | `sync-deployed --old-files <json> --source <pluginsDir> --type plugins [--force]` |
 | ⑪ | **必须询问是否清理源包**（源码真相源目录永久保留，清理仅针对临时解压目录或下载的 zip 包） | **是 — 是否清理？** | 清理顺序：`.opencode/.tmp/` → 源 zip 包 → 源目录（仅非源码真相源的临时源） |
 | ⑫ | **脚本依赖安装**：检查技能目录 `scripts/package.json`，有则读取其中的 `dependencies` 列表，询问是否自动安装。选 Yes → 在 `.opencode/` 下执行 `npm install <pkg1> <pkg2>... --save`，依赖装入 `.opencode/node_modules/`（opencode 自动创建的共享目录）；选 No → 跳过 | **是 — 是否安装？** | 读取 `scripts/package.json` 的 `dependencies` → `cd .opencode && npm install` |
-**确认点汇总：** 步骤 ②③④a④b⑧⑨⑩⑪⑫ 共 9 次用户确认，不可跳过。其中 ④a 仅在检测到 slug 迁移时额外询问；④b 仅在匹配到已安装版本时出现，新安装跳过。⑫ 仅在技能含 `scripts/package.json` 时出现。
+**确认点汇总：** 步骤 ②③④a④b⑧⑨⑩⑪⑫ 共 9 次用户确认，不可跳过。其中 ④a 仅在检测到 slug 迁移时额外询问；④b 仅在匹配到已安装版本时出现，新安装跳过。⑧⑨⑩ **新装时逐个询问覆盖**，升级/重装时 sync（force 模式）不逐个确认。⑫ 仅在技能含 `scripts/package.json` 时出现。
 
 #### 3b. 目录模式
 
@@ -116,6 +117,9 @@ node scripts/install.mjs clean-stale --scope <s> --target <project>
 | ⑤ | 源包一致性验证直接在源目录执行 |
 | ⑩ | 清理源目录而非 zip 包 |
 | ⑪ | 无差异，install 路径统一为 `.opencode/` |
+| ⑫ | 无差异 |
+
+> 未列出的步骤（③⑥⑦⑧⑨）与 §3a zip 模式相同，无差异。
 
 #### 3c. 多技能包
 
@@ -127,21 +131,28 @@ node scripts/install.mjs clean-stale --scope <s> --target <project>
 
 ### 4. 配套 Agent、命令与脚本
 
-安装目录/解压目录下有 `agents/` 则复制 `.md` 到 `.opencode/agents/`。已存在时询问覆盖。zip 模式在步骤⑦执行，目录模式在步骤⑥后执行。
+**通用原则：禁止手写文件名列表。** 涉及目录扫描时，始终从源目录动态获取文件列表，再与目标目录对比。
+
+所有部署到 **技能文件夹外** 的文件（`agents/`→`.opencode/agents/`、`commands/`→`.opencode/commands/` 或 `~/.config/opencode/commands/`、`plugins/`→`.opencode/plugins/`），在**升级/重装时**使用 **sync 模式**（`syncDeployedFiles`）：
+
+1. **部署快照** — 执行 `copySkillToTarget()` 前，用 `getDeployedFiles(dir, type)` 逐一扫描旧技能目录的各部署类型，记录旧版文件列表
+2. **清理残留** — 旧版有但新版无的文件 → 从共享目录删除（不影响别的技能的文件）
+3. **部署新版** — 扫描新版子目录，批量部署全套文件
+
+**新装**时无旧版快照（快照为空），直接部署全套文件，逐个询问覆盖。
+
+**sync 触发条件：**
+
+| 安装类型 | 快照来源 | agents/ | commands/ | plugins/ |
+|---------|---------|---------|-----------|---------|
+| 新装 | 无（空列表） | 先调 `syncDeployedFiles(..., false)` 获取冲突列表 → 询问用户 → 确认后调 `syncDeployedFiles(..., true)` 强制覆盖 | 同上 | 同上 |
+| 升级/重装/降级 | 旧技能目录对应子目录 | sync（force 批量，不逐个确认） | sync（force） | sync（force） |
+
+> **sync 不涉及 `scripts/`** — 脚本随技能目录整体复制（`copySkillToTarget` 递归复制全部内容），不部署到共享目录。路径引用使用 `.opencode/skills/<name>/scripts/<file>`。
 
 **⚠️ 严禁向 `opencode.json` 写入 `agents` 字段。** 代理通过 `.opencode/agents/*.md` 文件由插件系统自动发现，无需（且在某些版本中不得）在 `opencode.json` 中注册。向 JSON 写入 `agents` 条目会导致配置文件校验失败，opencode 无法启动。
 
 **⚠️ 技能权限默认已允许。** 默认 agent 规则 `*:*:allow` 覆盖所有技能，无需显式写入 allow。仅在需要禁用某技能时写入 `permissions` 数组中的 `deny` 条目。`skills` 字段为路径数组（发现源），不是权限表。
-
-安装目录/解压目录下有 `scripts/` 则随技能目录整体复制（`copySkillToTarget` 递归复制全部内容），无需单独部署。路径引用使用 `.opencode/skills/<name>/scripts/<file>`。
-
-安装目录/解压目录下有 `commands/` 则复制 `.md` 到对应命令目录：
-- 项目安装 → `.opencode/commands/<文件名>.md`
-- 全局安装 → `~/.config/opencode/commands/<文件名>.md`
-
-已存在时询问覆盖。zip 模式在步骤⑧执行，目录模式在步骤⑦后执行。
-
-**更新时命令同步规则**：升级/重装时（版本检测结果为升级或重装），在执行命令复制前先删除目标命令目录中所有与新版 `commands/` 同名的 `.md` 文件，确保旧版残留被清理，再复制新版命令。若新版无 `commands/` 目录，跳过命令部署，保留既有命令。
 
 **安装完成摘要**：安装验证通过后，AI 从已安装技能的 SKILL.md 读取 `## 何时使用` 和 `commands/` 目录，生成简短的使用指引：
 
@@ -238,13 +249,13 @@ node scripts/install.mjs verify-install --name <skillName> --scope <project|glob
 | ③ | 询问安装位置（`project` / `global`），默认沿用原有安装位置 |
 | ④ | 版本检测：展示已安装版 vs 新版版本，自动选择升级/重装 |
 | ⑤ | 执行安装（§3a/§3b），跳过清理步骤（用户提供的源路径不应自动清理） |
-| ⑤b | 自举安装（从 Factory 向目标项目安装安装器自身）时，CLI 命令加 `--target <目标项目路径>` 覆盖目标项目根目录，避免 CWD 混淆 |
+| ⑤b | 自举安装（从 Factory 向目标项目安装安装器自身）时，CLI 命令加 `--target <目标项目路径>` 覆盖目标项目根目录，避免 CWD 混淆。编程接口：`setTargetRoot(path)` |
 
 **卸载自身：** 不受支持。用户需手动删除目录并清理配置。
 
 ## 前置检查
 
-每次安装前，先依次完成以下 7 项检查，根据结果选择后续分支：
+每次安装前，先依次完成以下 8 项检查，根据结果选择后续分支：
 
 | 步骤 | 检查项 | 命令 |
 |------|--------|------|
@@ -350,7 +361,7 @@ node scripts/install.mjs clean-stale --scope global      # 全局级
 | 源目录与安装目录混淆 | 分不清源码真相源和运行时副本的区别 | 源码真相源（如项目的 `Production/skills/<name>/`）是永久目录，`.opencode/skills/<name>/` 是运行时副本。清理仅针对临时目录和 zip 包，永久源码不清理 |
 | _meta.json 与 SKILL.md 版本不一致 | 手动修改 _meta.json 后忘记同步 SKILL.md 的 frontmatter | §7a 源包完整性验证在复制前自动拦截，输出差异表供修复 |
 | 向 opencode.json 写入 agents 条目 | AI 误以为代理需要在 JSON 中注册 | `Update-OpencodeConfig` 自动清理 `agents` 字段；SKILL.md §4 已明确禁止 |
-| **安装后脚本依赖未装** | 技能包含 `scripts/package.json` 但安装时跳过依赖安装，运行时报错 | 安装时步骤 ⑪ 默认识别并询问；若用户跳过，安装完成提示中列出缺失依赖 |
+| **安装后脚本依赖未装** | 技能包含 `scripts/package.json` 但安装时跳过依赖安装，运行时报错 | 安装时步骤 ⑫ 默认识别并询问；若用户跳过，安装完成提示中列出缺失依赖 |
 | 技能改名（如 `self-improve`→`opencode-self-improve`），安装器按新 slug 创建目录但没删旧的 | 版本检测时按 `name` 字段匹配新旧技能，检测到目录名≠slug 时询问清理旧目录 |
 | Config 中残留已卸载技能条目 | 手动删除技能目录后 opencode.json 中 key 未清理 | 运行 `node scripts/install.mjs clean-stale --scope project` 自动比对并移除 |
 | Config 中旧名条目残留（如 `self-improve`） | slug 重命名后旧 key 未清除 | 同上，`cleanStaleConfigEntries(scope)` 自动清理 |

@@ -11,6 +11,8 @@
 | 清理已部署命令 | `removeDeployedCommands(commandNames, scope)` | — |
 | 部署插件文件 | `deployPluginFiles(sourcePluginsDir, force?)` | `deploy-plugins --source <p> [--force]` |
 | 清理已部署插件 | `removeDeployedPlugins(pluginNames)` | — |
+| 快照技能某部署类型文件列表 | `getDeployedFiles(skillDir, type)` | `get-deployed-files --dir <d> --type <t>` |
+| 完整 sync（清理残留+部署新版） | `syncDeployedFiles(oldFiles, newTypeDir, type, scope, force?)` | `sync-deployed --old-files <json> --source <p> --type <t> [--scope <s>] [--force]` |
 | 更新 opencode.json[c]（仅清理无效格式） | `updateOpencodeConfig(skillName, scope, remove?)` | `update-config --name <n> --scope <s> [--remove]` |
 | 卸载技能目录 | `removeSkillDirectory(skillName, scope)` | — |
 | 列出已安装技能 | `getInstalledSkills(scope)` | `get-installed --scope <s>` |
@@ -19,7 +21,7 @@
 | 验证源包完整性（§7a） | `verifyIntegrity(sourceDir)` | `verify-integrity --path <dir>` |
 | 验证安装结果（§7b） | `verifyInstall(skillName, scope)` | `verify-install --name <n> --scope <s>` |
 
-> 加载：`import { testSkillSource, verifyIntegrity, setTargetRoot } from './scripts/install.mjs'`
+> 加载：`import { testSkillSource, verifyIntegrity, getDeployedFiles, syncDeployedFiles, setTargetRoot } from './scripts/install.mjs'`
 >
 > CLI：`node scripts/install.mjs <command> [options] [--target <path>]`
 >
