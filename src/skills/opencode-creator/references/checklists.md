@@ -25,6 +25,7 @@
 - **[标准]** 核心规则是否可操作，而非泛泛而谈？
 - **[标准]** **`description` 是否包含关键行为约束？**（description 在 available_agents 列表中可见）
 - **[标准]** **`description` 是否与当前功能一致？** 每次功能迭代（新增类型/命令/脚本）后须同步更新 description，避免描述与实现脱节
+- **[标准]** **`description` 的 Trigger 是否覆盖所有预期路由场景？** 模拟用户自然语言请求（"查看这个会话""分析 session""查一下记录"），确认 description 中的触发条件能匹配，否则 AI 不会路由到本 agent
 - **[标准]** **是否有面向用户的 FAQ/Q&A？**（SKILL.md 是 AI 系统提示，常见陷阱表给 AI 看；FAQ 放 setup.md）
 - **[标准]** **脚本依赖是否声明了 `scripts/package.json`？** 有 npm 依赖必须配套
 - **[标准]** **版本跳级是否符合 MAJOR/MINOR/PATCH 规则？** MAJOR=改名/不兼容，MINOR=新命令/脚本，PATCH=修陷阱/文案/setup

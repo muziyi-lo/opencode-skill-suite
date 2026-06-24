@@ -1,5 +1,9 @@
 # Changelog — opencode-creator
 
+## v2.5.2 (2026-06-24)
+
+- **审查**: `references/checklists.md` 新增 `[标准]` 条目 — `description` 的 Trigger 是否覆盖所有预期路由场景？模拟用户自然语言请求，确认 description 中的触发条件能匹配，否则 AI 不会路由到本 agent。源自 session-diagnose Trigger 过窄导致 AI 不走子代理的教训
+
 ## v2.5.1 (2026-06-24)
 
 - **修正**: `core/create.md` 步骤 7 — 旧版"注册到 opencode.json 设为 allow"与 installer"无需注册"原则冲突。改为"无需注册，`.opencode/skills/` 自动发现，`*:*:allow` 默认覆盖"
