@@ -1,0 +1,19 @@
+{
+  "name": "doc-to-deck",
+  "slug": "doc-to-deck",
+  "version": "0.4.0",
+  "description": "文档→1920×1080 HTML 演示页 + 配音台本，支持音频同步/录制启动页/字号调参/四种动效/语法高亮",
+  "author": "WebLab",
+  "license": "MIT",
+  "type": "skill",
+  "skills": [
+    "doc-literacy"
+  ],
+  "permissions": {
+    "read": true,
+    "write": true,
+    "glob": true,
+    "grep": true,
+    "bash": true
+  }
+}
