@@ -1,5 +1,19 @@
 # Changelog — opencode-self-improve
 
+## v3.7.3 (2026-06-24)
+
+- **修复**: `learnings.mjs` stdin JSON 解析失败时输出实际输入前 200 字符预览，不再只抛 parser message
+- **修复**: `learnings.mjs` `relatedFiles` 同时接受 JSON 数组和逗号分隔字符串（之前传数组报 `trim is not a function`）
+- **修复**: `learnings.mjs` `--help` relatedFiles 字段说明从"相关文件路径"改为明确写"逗号分隔字符串，非 JSON 数组"
+- **增强**: `SKILL.md`「触发即记」写入示例从直接 stdin 管道改为先写 `.opencode/.tmp/` 再管道 + 新增 `--json` 备用方式，避免 PowerShell 管道损坏 JSON
+- **增强**: `agents/session-diagnose.md` description 触发条件从仅限"断裂点诊断"拓宽为"一般会话查看 + 断裂点诊断"，解决 AI 收到 session ID 时不走子代理的问题
+- **同步**: `.opencode/agents/session-diagnose.md` 同步更新（技能源副本与 workspace 注册副本一致）
+- **文档**: `setup.md`·`references/quickref.md` session-diagnose 用途说明同步更新
+
+## v3.7.2 (2026-06-24)
+
+- **修复**: `learnings.mjs` `assessAdmissibility()` 锚点正则缺 `i` 标志 + 中文错误词 — `error` 不匹配 `TypeError`/`Error`，`错误`/`异常` 未覆盖。导致 `summary` 含函数名（如 `session.send()`）和中文错误描述的高质量条目被误拒。加 `i` 标志 + 新增 `错误|异常`
+
 ## v3.7.1 (2026-06-24)
 
 - **修正**: `commands/session-end.md` checkpoint 硬编码 `null` → 改为保留现有 checkpoint，仅在用户明确要求"清除 checkpoint"时才置 null。避免会话中途设的 checkpoint 被 session-end 覆盖丢失

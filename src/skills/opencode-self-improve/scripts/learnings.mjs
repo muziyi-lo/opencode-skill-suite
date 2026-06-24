@@ -140,7 +140,7 @@ function assessAdmissibility(data) {
   const reasons = [];
   const hasSourceAnchor = data.source && data.source !== 'analysis';
   const hasFileAnchor = data.relatedFiles && data.relatedFiles.trim().length > 0;
-  const hasEventAnchor = data.summary && /[`:]|error|exit.?code|路径|配置|命令|报错|失败|提示|warn|err|fail|（.*?）/.test(data.summary);
+  const hasEventAnchor = data.summary && /[`:]|error|exit.?code|路径|配置|命令|报错|失败|提示|warn|err|fail|错误|异常|（.*?）/i.test(data.summary);
   const hasActionAnchor = data.suggestedAction && data.suggestedAction.trim().length > 0;
   const anchorsPresent = [hasSourceAnchor, hasFileAnchor, hasEventAnchor, hasActionAnchor];
   const anchorsMet = anchorsPresent.some(Boolean);
@@ -334,6 +334,10 @@ function processEntries(dataArray) {
   const results = { added: [], updated: [] };
 
   for (const data of dataArray) {
+    // Normalize relatedFiles: accept both comma-separated string and JSON array
+    if (Array.isArray(data.relatedFiles)) {
+      data.relatedFiles = data.relatedFiles.join(', ');
+    }
     if (!data.title || !data.patternKey || !data.scope || !data.summary) {
       results.added.push({ title: data.title || '(untitled)', error: '缺少必填字段: title, patternKey, scope, summary', action: 'skipped' });
       continue;
@@ -574,7 +578,7 @@ JSON 字段（每个条目）:
   suggestedAction  (可选) 改进建议
   source           (可选) 来源
   handled          (可选) pending | covered | embedded | superseded | no-action (default pending)
-  relatedFiles     (可选) 相关文件路径
+  relatedFiles     (可选) 相关文件路径（多个用逗号分隔的字符串，如 ".opencode/skills/foo/SKILL.md, .opencode/agents/bar.md"）
   recurrenceOverride (可选) 覆盖自动递增的 Recurrence-Count（用于修正已修复条目的计数）
 
 recall 模式:
@@ -583,14 +587,12 @@ recall 模式:
   recurrence≥3 或 status=recurrent 的条目自动归入 warnings。
 
 Windows 注意:
-   PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
- 推荐用 stdin 模式:
-      Get-Content learnings.json -Raw | node ... add
-     或在 PowerShell 中用变量赋值后管道（避免 here-string 直接管道导致解析错误）:
-     $json = @'
-     [{...}]
-     '@
-     $json | node ... add --stdin
+   PowerShell 管道可能损坏包含特殊字符的 JSON（中文引号、反斜杠等）。
+  推荐写入临时文件再管道:
+       $json | Out-File -Encoding utf8 .opencode/.tmp/learning.json
+       Get-Content .opencode/.tmp/learning.json -Raw | node ... add
+  或用 --json 参数（脚本自动处理外层引号）:
+       node ... add --json '{"title":"...","patternKey":"...","scope":"opencode-self","summary":"..."}'
 
 输出: 处理后输出人话报告，列出新增/更新的条目 + 建议写入的目标文档。`);
     return;
@@ -902,7 +904,11 @@ Windows 注意:
     const input = await readStdin();
     if (!input.trim()) { console.error('stdin 为空'); process.exit(1); }
     try { raw = JSON.parse(input); }
-    catch (e) { console.error(`stdin JSON 解析失败: ${e.message}`); process.exit(1); }
+    catch (e) {
+      const preview = input.trim().slice(0, 200).replace(/\n/g, '\\n');
+      console.error(`stdin JSON 解析失败: ${e.message}\n收到内容前 200 字符: ${preview}`);
+      process.exit(1);
+    }
   } else {
     console.error('请提供 --json 参数或通过 stdin 传入 JSON');
     process.exit(1);

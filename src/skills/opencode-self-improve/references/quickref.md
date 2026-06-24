@@ -5,7 +5,7 @@
 | 加载技能 | `skill: opencode-self-improve` |
 | 初始化 | `/session-start` |
 | 记录 learning | `/session-learn` |
-| 诊断会话 | `task(subagent_type=session-diagnose)` |
+| 查看/分析会话 | `task(subagent_type=session-diagnose)` |
 | 结束会话 | `/session-end` |
 | 记录模板 | `references/templates.md` |
 | 诊断方法论 | `references/session-diagnosis.md` |

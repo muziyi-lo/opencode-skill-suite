@@ -76,10 +76,10 @@ function main() {
       `SELECT datetime(p.time_created/1000,'unixepoch','localtime') as time,
               json_extract(p.data,'$.type') as type,
               json_extract(p.data,'$.tool') as tool,
-              json_extract(p.data,'$.reason') as reason
+              json_extract(p.data,'$.reason') as reason,
+              substr(json_extract(p.data,'$.text'),1,200) as text
        FROM part p WHERE p.session_id='${sid}'
        ORDER BY p.rowid`, db);
-    // p.type and p.tokens are virtual fields inside p.data JSON
   }
 
   if (mode === 'tokens' || mode === 'full') {
@@ -105,7 +105,7 @@ function main() {
                   json_extract(p.data,'$.state.input.command'),
                   json_extract(p.data,'$.state.input.filePath'),
                   json_extract(p.data,'$.state.input.name')),1,80)
-                ELSE NULL END as input_summary
+                ELSE substr(json_extract(p.data,'$.text'),1,200) END as text
        FROM part p WHERE p.session_id='${sid}'
        AND json_extract(p.data,'$.type') IN ('tool','reasoning','text')
        ORDER BY p.rowid`, db);

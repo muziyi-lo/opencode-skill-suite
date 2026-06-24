@@ -1,5 +1,5 @@
 ---
-description: 分析历史会话的思维链断裂点，定位根因并输出诊断报告。Trigger: 会话卡住/绕圈子/频繁纠正/超时堆积。收到 session-id 后自动执行。
+description: 查询和分析历史会话，输出结构化报告。收到 session-id 后自动执行——检索消息流/工具调用/token 消耗，支持一般会话查看与断裂点诊断两种场景。
 mode: subagent
 temperature: 0.3
 color: "#EF4444"

@@ -12,7 +12,7 @@ opencode-self-improve 是 OpenCode 的知识管理技能。自动记录会话中
 |------|------|
 | `/session-start` | 初始化当前工作区，检查上下文 |
 | `/session-learn` | 手动触发记录本次会话的 learnings |
-| `task(subagent_type=session-diagnose)` | 诊断历史会话思维链断裂点 |
+| `task(subagent_type=session-diagnose)` | 查看和分析历史会话内容、结构或断裂点 |
 | `/session-end` | 结束会话，自动补记未记录的内容 |
 
 ## 常见问题
