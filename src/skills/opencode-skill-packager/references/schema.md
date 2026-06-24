@@ -13,6 +13,7 @@
 | `description` | string | 否 | 简短描述 |
 | `license` | string | 否 | MIT、Apache-2.0 等 |
 | `tags` | string[] | 否 | 分类标签 |
+| `excludeFiles` | string[] | 否 | 打包时排除的文件列表（运行时配置，不进发布包） |
 
 ## 行为规则
 

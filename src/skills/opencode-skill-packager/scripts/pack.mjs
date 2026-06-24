@@ -1,11 +1,22 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SKILL_ROOT = path.resolve(__dirname, '..');
+
+function readConfig() {
+  const cfgPath = path.join(SKILL_ROOT, 'packager.json');
+  if (!fs.existsSync(cfgPath)) return { backupDir: 'MySKILLs' };
+  try { return JSON.parse(fs.readFileSync(cfgPath, 'utf-8')); }
+  catch { return { backupDir: 'MySKILLs' }; }
+}
 
 // ── PowerShell helper ──
 
 function runPs(scriptBody, args = {}) {
-  const tmpDir = path.resolve('MySKILLs');
+  const tmpDir = path.resolve(readConfig().backupDir);
   fs.mkdirSync(tmpDir, { recursive: true });
   const tmpFile = path.join(tmpDir, `.ps-temp-${Date.now()}.ps1`);
   const paramDecl = Object.keys(args).map(k => `[string]$${k}`).join(',');
@@ -41,16 +52,23 @@ function readMetaJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 }
 
-function collectFiles(dir, includeMeta = false) {
+function collectFiles(dir, excludeFiles = [], includeMeta = false) {
+  const EXCLUDE_DIRS = new Set(['__pycache__', '.tmp-vld', 'backups', 'node_modules', '.git']);
+  const EXCLUDE_FILES = new Set(excludeFiles);
   const walk = (d) => {
     const files = [];
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
       if (!includeMeta && entry.name === '_meta.json') continue;
+      if (entry.name.endsWith('.zip')) continue;
+      if (EXCLUDE_FILES.has(entry.name)) continue;
+      if (entry.isDirectory() && EXCLUDE_DIRS.has(entry.name)) continue;
       const full = path.join(d, entry.name);
+      const rel = path.relative(dir, full).replace(/\\/g, '/');
+      if (EXCLUDE_FILES.has(rel)) continue;
       if (entry.isDirectory()) {
         for (const sub of walk(full)) files.push(sub);
       } else {
-        files.push(path.relative(dir, full).replace(/\\/g, '/'));
+        files.push(rel);
       }
     }
     return files;
@@ -70,8 +88,22 @@ function main() {
   }
 
   const skillDir = path.resolve(args[0]);
-  const outDir = args[1] ? path.resolve(args[1]) : path.resolve('MySKILLs');
+  const cfg = readConfig();
+  const defaultBackup = path.resolve(cfg.backupDir);
+  const outDir = args[1] ? path.resolve(args[1]) : defaultBackup;
   const skillName = path.basename(skillDir);
+
+  // 读被打包技能的 _meta.json，获取 excludeFiles
+  const targetMeta = readMetaJson(path.join(skillDir, '_meta.json'));
+  // 默认排除通用运行时配置，不依赖技能端声明
+  const ALWAYS_EXCLUDE = new Set(['packager.json']);
+  const EXCLUDE_FILES = new Set([...ALWAYS_EXCLUDE, ...(targetMeta.excludeFiles || [])]);
+
+  // 守卫：禁止输出到源目录内部（导致自引用验证失败）
+  if (outDir.startsWith(skillDir + path.sep) || outDir === skillDir) {
+    console.error(`❌ 输出目录 (${outDir}) 在源技能目录内部，会导致验证自引用`);
+    process.exit(1);
+  }
 
   // ── 1. Read frontmatter ──
   const skillMdPath = path.join(skillDir, 'SKILL.md');
@@ -122,7 +154,17 @@ function main() {
   // ── 4. Create zip ──
   const zipName = `${fm.slug}-${fm.version}.zip`;
   const zipPath = path.join(outDir, zipName);
-  runPs('Get-ChildItem -Path $s | Compress-Archive -DestinationPath $d -Force', { s: skillDir, d: zipPath });
+  const stagingDir = path.join(outDir, `.tmp-stage-${Date.now()}`);
+  fs.mkdirSync(stagingDir, { recursive: true });
+  const toPack = collectFiles(skillDir, [...EXCLUDE_FILES], true);
+  for (const f of toPack) {
+    const src = path.join(skillDir, f);
+    const dst = path.join(stagingDir, f);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+  }
+  runPs('Compress-Archive -Path "$s\\*" -DestinationPath $d -Force', { s: stagingDir, d: zipPath });
+  fs.rmSync(stagingDir, { recursive: true, force: true });
   const sizeKB = (fs.statSync(zipPath).size / 1024).toFixed(1);
   console.log(`📦 ${zipName}  (${sizeKB} KB)`);
 
@@ -154,8 +196,8 @@ function main() {
     }
 
     // 5c. File list
-    const sourceFiles = collectFiles(skillDir);
-    const zipFiles = collectFiles(tmpDir, true);
+    const sourceFiles = collectFiles(skillDir, [...EXCLUDE_FILES]);
+    const zipFiles = collectFiles(tmpDir, [], true);
     const missingInZip = sourceFiles.filter(f => !zipFiles.includes(f));
     const extraInZip = zipFiles.filter(e => !sourceFiles.includes(e) && e !== '_meta.json');
     if (missingInZip.length) errors.push(`包内缺少文件: ${missingInZip.join(', ')}`);
