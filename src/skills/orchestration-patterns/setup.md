@@ -14,9 +14,6 @@
 
 ## 常见问题
 
-**Q: 技能目录名和 slug 为什么不同？**
-已统一，目录名和 slug 均为 `orchestration-patterns`。
-
 **Q: 能组合使用 parallel 和 serial 吗？**
 能。先 parallel 后 serial 时，用 SKILL.md 中的桥接规则做字段映射。
 

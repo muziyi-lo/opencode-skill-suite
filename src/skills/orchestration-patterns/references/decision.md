@@ -29,7 +29,9 @@
 | 按 Task Spec 执行具体实现 | `worker` | 适合代码生成/文件修改等产出型任务 |
 | 对抗评审/找漏洞 | `critic` | 适合对已有 findings 做攻击方向审查 |
 | 图片/UI 分析 | `vision` | 适合截图排错、UI 还原 |
-| 技能/agent 设计审查 | `skill-review` | 适合审查技能包结构完整性 |
+ | 技能/agent 设计审查 | `skill-review` | 适合审查技能包结构完整性 |
+
+> **注**：上表中 `explore`、`vision`、`skill-review` 不属于本技能包。它们来自 opencode 内置代理或其他已安装技能，仅在对应 agent 可用时适用。本技能自带的 agent 为 `worker`、`critic`、`thinker`。
 
 **故障模式**：`explore` 返回"未找到"但预期应该存在时，应降级为 `thinker` 做二次确认，而非直接采信。
 

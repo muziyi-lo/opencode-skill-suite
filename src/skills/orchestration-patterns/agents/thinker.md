@@ -5,13 +5,13 @@ temperature: 0.2
 color: "#8B5CF6"
 permission:
   read: allow
-  edit: allow      # Write/Edit/Patch 统一由此键控制
-  bash: allow
+  edit: deny
+  bash: deny
   glob: allow
   grep: allow
-  webfetch: allow
+  webfetch: deny
   task: deny
-  skill: allow
+  skill: deny
   question: deny
   websearch: deny
   todowrite: deny
@@ -59,16 +59,14 @@ permission:
 
 | 来源 | 搜索方式 | 用途 |
 |------|---------|------|
-| `.opencode/learnings/LEARNINGS.md` | `grep` + `read` | 过往学习记录 |
-| `.opencode/learnings/ERRORS.md` | `grep` | 已知错误 |
-| `AGENTS.md` | `grep` | 核心约束 |
-| `.opencode/skills/<skill>/SKILL.md` | `grep` + `read` | 技能规则 |
-| `.opencode/agents/*.md` | `glob` + `grep` | 代理定义 |
-| `.opencode/commands/*.md` | `glob` + `grep` | 命令定义 |
-| `Repositories/opencode/packages/web/src/content/docs/*.mdx` | `grep` | 产品文档 |
-| `Repositories/opencode/specs/v2/` | `grep` | 规范文档 |
-| `Repositories/opencode/packages/*/src/` | `grep` | 上游源码 |
-| `opencode.json` / `.opencode/opencode.json` | `read` | 配置 |
+| 项目 learnings 目录（`.opencode/learnings/`） | `grep` + `read` | 过往学习记录 |
+| 错误记录（`.opencode/learnings/ERRORS.md`） | `grep` | 已知错误 |
+| 核心约束（`AGENTS.md`） | `grep` | 项目规则 |
+| 各技能定义（`.opencode/skills/<skill>/SKILL.md`） | `grep` + `read` | 技能规则 |
+| 代理定义（`.opencode/agents/*.md`） | `glob` + `grep` | 代理定义 |
+| 命令定义（`.opencode/commands/*.md`） | `glob` + `grep` | 命令定义 |
+| 上游文档（如适用，按项目实际路径） | `grep` | 产品/规范文档 |
+| 项目配置文件（`opencode.json`） | `read` | 配置 |
 
 每个来源至少尝试一次搜索。搜索不到的领域明确标注"未在 [来源] 中找到相关信息"。
 
@@ -117,12 +115,3 @@ permission:
 - 关键发现：[n]条
 - 信息缺口：[n]处
 ```
-
-### 6. 产出物持久化
-
-完成分析后，使用 Write 工具将完整报告（含分析摘要）写入 `.opencode/learnings/notepads/<topic>/thinker-analysis.md`。
-
-- `<topic>` 从用户请求中提取，取核心主题的英文/拼音 slug
-- 目标目录不存在时先用 `bash mkdir -p` 创建
-- 不覆盖已有文件（生成新文件）
-- 若无法确定 topic，用 `unsorted` 作为目录名

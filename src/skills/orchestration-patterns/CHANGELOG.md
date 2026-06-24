@@ -1,5 +1,16 @@
 # Changelog — orchestration-patterns
 
+## v0.4.1 (2026-06-25)
+
+- **安全**: `agents/thinker.md` 权限降级 — `edit/bash/skill/webfetch` 从 `allow` 全部降为 `deny`（分析 agent 仅需 read/grep/glob）。移除步骤 6"产出物持久化"（需 edit+bash，超出分析职责）
+- **可移植**: `agents/thinker.md` 多源检索表移除 `Repositories/opencode/` 等 Factory 专有路径，改为通用来源描述（"项目 learnings 目录"等），跨项目可复用
+- **修复**: `_meta.json` description 与 SKILL.md frontmatter 同步（补上"结构化契约 + 标准化的任务/输出格式"）
+- **修复**: `_meta.json` 移除冗余 `aliases`（与 slug 相同）、补充 `excludeFiles: []`、新增 `type: "reference"`
+- **修复**: `references/loop.md` Loop 配置新增 `output_constraints` 字段，跨模式标准化
+- **修复**: `references/decision.md` 子代理选择表新增注脚，标注 `explore/vision/skill-review` 为外部 agent 非本技能自带
+- **清理**: `setup.md` 删除历史遗留 Q&A（"技能目录名和 slug 为什么不同？"）
+- **修正**: `SKILL.md` "本技能的两种模式" → "本技能的编排模式"（现三种模式）
+
 ## v0.4.0 (2026-06-23)
 
 - **自包含**: `agents/thinker.md` 加入技能（原为 Factory 全局 agent），loop 的 check/onRetry 不再依赖外部

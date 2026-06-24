@@ -1,7 +1,7 @@
 ---
 name: orchestration-patterns
 slug: orchestration-patterns
-version: 0.4.0
+version: 0.4.1
 description: "主代理编排子代理的并行/串行工作模式库 — 结构化契约 + 标准化的任务/输出格式"
 ---
 
@@ -23,7 +23,7 @@ description: "主代理编排子代理的并行/串行工作模式库 — 结构
 
 ### 结构化契约优先
 
-本技能的两种模式不依赖 AI 的"理解能力"来保证编排质量，而是通过明确定义的输入/输出契约：
+本技能的编排模式不依赖 AI 的"理解能力"来保证编排质量，而是通过明确定义的输入/输出契约：
 
 - 每个子任务有**精确的输入 schema 和输出 schema**
 - 环节间传递**结构化的 Handoff Artifact**，不是模糊的"前序结果"

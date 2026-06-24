@@ -72,6 +72,10 @@
       "agent": "skill-review | thinker | critic",
       "aggregation": "all_pass | weighted"
     },
+    "output_constraints": [
+      "每条结论 ≤3 句",
+      "必须附来源行号"
+    ],
     "onRetry": {
       "strategy": "review_feedback_driven | redesign | partial_retry",
       "behavior": "不重复同一失败操作，根据 check 结果调整 agent 类型、方法或顺序"
