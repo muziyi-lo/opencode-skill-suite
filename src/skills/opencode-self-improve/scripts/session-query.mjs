@@ -20,22 +20,31 @@ function dbPath() {
   return candidates[0];
 }
 
-function query(sql, db) {
-  // Write SQL to a temp file to avoid shell quoting issues
+function query(sql, db, params = {}) {
   const tmpSql = path.join(ROOT, `.opencode/.tmp/_tmp_q_${process.pid}.sql`);
   try {
-    fs.writeFileSync(tmpSql, sql, 'utf-8');
+    let content = '';
+    for (const [k, v] of Object.entries(params)) {
+      content += `.param set ${k} ${v}\n`;
+    }
+    content += sql;
+    fs.writeFileSync(tmpSql, content, 'utf-8');
     const out = execSync(`sqlite3 -json "${db}" ".read ${tmpSql}"`, {
       encoding: 'utf-8', timeout: 15000, windowsHide: true,
     });
     return JSON.parse(out);
   } catch {
     try {
-      fs.writeFileSync(tmpSql, sql, 'utf-8');
+      let content = '.mode json\n';
+      for (const [k, v] of Object.entries(params)) {
+        content += `.param set ${k} ${v}\n`;
+      }
+      content += sql;
+      fs.writeFileSync(tmpSql, content, 'utf-8');
       const out = execSync(`sqlite3 "${db}" ".read ${tmpSql}"`, {
         encoding: 'utf-8', timeout: 15000, windowsHide: true,
       });
-      return out.trim().split('\n').filter(Boolean).map(l => ({ raw: l }));
+      return JSON.parse(out);
     } catch { return []; }
   } finally {
     try { fs.unlinkSync(tmpSql); } catch {}
@@ -60,14 +69,13 @@ function main() {
   }
 
   const db = dbPath();
-  const sid = esc(sessionId);
   const result = { session_id: sessionId };
 
   if (mode === 'meta' || mode === 'full') {
     const rows = query(
       `SELECT id, title, agent, directory,
               datetime(time_created/1000,'unixepoch','localtime') as created
-       FROM session WHERE id='${sid}'`, db);
+       FROM session WHERE id=@sid`, db, { '@sid': sessionId });
     result.meta = rows[0] || null;
   }
 
@@ -78,8 +86,8 @@ function main() {
               json_extract(p.data,'$.tool') as tool,
               json_extract(p.data,'$.reason') as reason,
               substr(json_extract(p.data,'$.text'),1,200) as text
-       FROM part p WHERE p.session_id='${sid}'
-       ORDER BY p.rowid`, db);
+       FROM part p WHERE p.session_id=@sid
+       ORDER BY p.rowid`, db, { '@sid': sessionId });
   }
 
   if (mode === 'tokens' || mode === 'full') {
@@ -90,8 +98,8 @@ function main() {
               json_extract(p.data,'$.tokens.reasoning') as reasoning,
               json_extract(p.data,'$.tokens.cache.read') as cache_read,
               json_extract(p.data,'$.tokens.total') as total
-       FROM part p WHERE p.session_id='${sid}'
-       AND json_extract(p.data,'$.type')='step-finish' ORDER BY p.rowid`, db);
+       FROM part p WHERE p.session_id=@sid
+       AND json_extract(p.data,'$.type')='step-finish' ORDER BY p.rowid`, db, { '@sid': sessionId });
   }
 
   if (mode === 'tools' || mode === 'full') {
@@ -106,13 +114,13 @@ function main() {
                   json_extract(p.data,'$.state.input.filePath'),
                   json_extract(p.data,'$.state.input.name')),1,80)
                 ELSE substr(json_extract(p.data,'$.text'),1,200) END as text
-       FROM part p WHERE p.session_id='${sid}'
+       FROM part p WHERE p.session_id=@sid
        AND json_extract(p.data,'$.type') IN ('tool','reasoning','text')
-       ORDER BY p.rowid`, db);
+       ORDER BY p.rowid`, db, { '@sid': sessionId });
   }
 
   if (mode === 'full') {
-    const cnt = query(`SELECT count(*) as cnt FROM part WHERE session_id='${sid}'`, db);
+    const cnt = query(`SELECT count(*) as cnt FROM part WHERE session_id=@sid`, db, { '@sid': sessionId });
     result.message_count = cnt[0]?.cnt || 0;
   }
 

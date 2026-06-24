@@ -1,5 +1,14 @@
 # Changelog — opencode-self-improve
 
+## v3.7.4 (2026-06-25)
+
+- **同步**: `commands/session-start.md` 部署副本 → 源文件（AGENTS.md 瘦身后简化为 2 步，之前仅改了部署副本未同步回源）
+- **同步**: `commands/session-end.md` 源文件 → 部署副本（v3.7.1 checkpoint 保留修复未同步到部署副本）
+- **修复**: `SKILL.md` 引用断裂 — "AGENTS.md'主动记录'约束"已不存在，改为"self-improve-reminder plugin 自动触发"
+- **修复**: `lib/coverage.mjs` 硬编码 7 个技能路径 → 动态扫描 `.opencode/skills/*/SKILL.md`，新增技能自动纳入
+- **修复**: `session-query.mjs` SQL 注入风险 — 字符串拼接改为参数化查询（`@sid` 绑定），回退模式从 `{raw: l}` 改为 `.mode json` 保持解析一致性
+- **精简**: SKILL.md + `_meta.json` description 从 67 字降至 43 字（去掉`安全约束/checkpoint 恢复`）
+
 ## v3.7.3 (2026-06-24)
 
 - **修复**: `learnings.mjs` stdin JSON 解析失败时输出实际输入前 200 字符预览，不再只抛 parser message

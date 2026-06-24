@@ -2,16 +2,16 @@ import fs from 'fs';
 import path from 'path';
 
 export function scanCoveredPatternKeys(rootPath) {
-  const files = [
-    path.join(rootPath, 'AGENTS.md'),
-    path.join(rootPath, '.opencode/skills/opencode-self-improve/SKILL.md'),
-    path.join(rootPath, '.opencode/skills/opencode-creator/SKILL.md'),
-    path.join(rootPath, '.opencode/skills/opencode-skill-installer/SKILL.md'),
-    path.join(rootPath, '.opencode/skills/opencode-skill-packager/SKILL.md'),
-    path.join(rootPath, '.opencode/skills/scaffold/SKILL.md'),
-    path.join(rootPath, '.opencode/skills/doc-importer/SKILL.md'),
-    path.join(rootPath, '.opencode/skills/doc-literacy/SKILL.md'),
-  ];
+  const files = [path.join(rootPath, 'AGENTS.md')];
+  const skillsDir = path.join(rootPath, '.opencode/skills');
+  if (fs.existsSync(skillsDir)) {
+    for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        const skPath = path.join(skillsDir, entry.name, 'SKILL.md');
+        if (fs.existsSync(skPath)) files.push(skPath);
+      }
+    }
+  }
   const keys = new Set();
   const pkRe = /Pattern-Key:\s*(\S+)/g;
   const lrnRe = /LRN-\d{8}-\d{3}/g;

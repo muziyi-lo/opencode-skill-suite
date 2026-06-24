@@ -1,8 +1,8 @@
 ---
 name: opencode-self-improve
 slug: opencode-self-improve
-version: 3.7.3
-description: "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含安全约束/checkpoint 恢复/AI 主动召回"
+version: 3.7.4
+description: "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含主动召回"
 ---
 
 ## 角色说明
@@ -28,7 +28,7 @@ node .opencode/skills/opencode-self-improve/scripts/learnings.mjs add --json '{"
 
 必填字段：`title`（标题）、`patternKey`（去重键）、`scope`（project-specific/cross-project/opencode-self）、`summary`（一行摘要）。`relatedFiles` 用逗号分隔的字符串传多个路径，非 JSON 数组。详情与模板见 `references/templates.md`。
 
-自动触发场景：用户纠正·出错·学到新知识·找到更优做法，以及在 AGENTS.md"主动记录"约束覆盖的场景下。
+自动触发场景：用户纠正·出错·学到新知识·找到更优做法，以及由 self-improve-reminder plugin 自动触发。
 
 ## 核心约束
 
