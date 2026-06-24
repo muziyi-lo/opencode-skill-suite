@@ -1,5 +1,18 @@
 # Changelog — orchestration-patterns
 
+## v0.4.0 (2026-06-23)
+
+- **自包含**: `agents/thinker.md` 加入技能（原为 Factory 全局 agent），loop 的 check/onRetry 不再依赖外部
+- **修复**: `SKILL.md` 自带 agent 表新增 thinker 行
+
+## v0.3.0 (2026-06-23)
+
+- **新增**: `loop` 模式 — 范围预检 → 分解 → 执行 → 检查 → 熔断 → 纠偏 → 重试的迭代闭环
+- **新增**: `references/loop.md` 完整契约定义（loop 配置、范围预检、熔断条件、onRetry 策略、组合模式、迭代记录）
+- **增强**: SKILL.md 触发场景表新增 `loop` 模式
+- **增强**: decision.md 新增 loop 选型指南和结果验证规则
+- **教训**: [LRN-20260623-001] 三个思想实验验证 loop 可行性（黄金路径 2 次定型、中途纠偏策略切换、超范围熔断需预检）
+
 ## v0.2.1 (2026-06-22)
 
 - **新增**: decision.md 子代理选择表（explore/thinker/worker/critic/vision/skill-review），明确各自的适用场景和局限

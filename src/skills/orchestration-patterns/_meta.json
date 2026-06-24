@@ -1,7 +1,7 @@
 {
   "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
   "slug": "orchestration-patterns",
-  "version": "0.2.1",
+  "version": "0.4.0",
   "publishedAt": null,
   "name": "orchestration-patterns",
   "description": "主代理编排子代理的并行/串行工作模式库",

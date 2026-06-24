@@ -7,6 +7,7 @@
 | 子任务间无数据依赖 | `parallel` |
 | 子任务 B 需要 A 的输出才能开始 | `serial` |
 | 两者混搭（先并发后串行） | 组合使用：先调一次 parallel，再调一次 serial |
+| 任务需要多轮验证才能达标，或可能连续失败需纠偏 | `loop`（包裹 parallel/serial） |
 
 ## 变体选择
 
@@ -40,6 +41,9 @@
 | `adversarial` | 所有成员结论一致无争议 | 可能遗漏了盲区。补一个"魔鬼代言人"角色重新攻击 |
 | `serial` | 某环节 output 的 `status=failed` | 评估失败是否致命。可恢复的失败 → 修复后重跑该环节；不可恢复 → 终止链并报告失败点 |
 | 任意 | 子代理返回自然语言而非 JSON | 全文提取关键信息，标注"原始输出非 JSON，已人工提取"（同容错说明） |
+| `loop` | 迭代检查 FAIL | 分析 check 报告的根因：方向错误 → `redesign`；细节缺陷 → `review_feedback_driven`；局部失败 → `partial_retry` |
+| `loop` | 连续同一子任务失败 ≥2 次 | 切 agent 类型（如 `worker` → `explore`），而非换人做同一操作 |
+| `loop` | `projectedTotalIters > maxIterations × 1.5` | 熔断终止，输出已完成部分 + 建议分阶段方案 |
 
 ## 不适用场景
 

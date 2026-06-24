@@ -1,7 +1,7 @@
 ---
 name: orchestration-patterns
 slug: orchestration-patterns
-version: 0.2.0
+version: 0.4.0
 description: "主代理编排子代理的并行/串行工作模式库 — 结构化契约 + 标准化的任务/输出格式"
 ---
 
@@ -15,6 +15,7 @@ description: "主代理编排子代理的并行/串行工作模式库 — 结构
 | 需要交叉攻击暴露盲区 | `parallel` | `adversarial` | 并发输出 → 互相批评 → 幸存者进结论 |
 | 子任务有严格前后依赖，后者需前者输出 | `serial` | `linear` | 每环节 1 个 agent，1:1 传递 Handoff Artifact |
 | 某环节需要多视角分析后再进入下一阶段 | `serial` | `pooled` | 每环节可以是多个 agent 并行池，N:1 聚合后传向下环节 |
+| 任务需要多轮验证 + 纠偏才能达标 | `loop` | — | 范围预检 → 分解 → 执行 → 检查 → 失败则熔断检查 → 纠偏 → 重试。包裹 parallel/serial |
 
 ## 核心设计理念
 
@@ -47,12 +48,13 @@ description: "主代理编排子代理的并行/串行工作模式库 — 结构
 
 ## 自带 Agent
 
-本技能内置两个子代理定义：
+本技能内置三个子代理定义：
 
 | Agent | 用途 | 用于 |
 |-------|------|------|
 | `agents/worker.md` | 泛用工作 agent，按 Task Spec 执行子任务 | parallel/serial 各阶段 |
 | `agents/critic.md` | 对抗评审 agent，以指定攻击方向评审 findings | `parallel(adversarial)` 交叉攻击 |
+| `agents/thinker.md` | 深度推理 agent，多源交叉验证、根因分析 | loop 的 check/onRetry 策略决策 |
 
 安装到目标项目后，主代理在编排时通过 `task(subagent_type="worker")` 引用。
 
