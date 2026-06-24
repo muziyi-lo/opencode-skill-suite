@@ -5,6 +5,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '../../../../');
 
 function dbPath() {
   const home = os.homedir();
@@ -21,7 +22,7 @@ function dbPath() {
 
 function query(sql, db) {
   // Write SQL to a temp file to avoid shell quoting issues
-  const tmpSql = path.join(__dirname, `_tmp_q_${process.pid}.sql`);
+  const tmpSql = path.join(ROOT, `.opencode/.tmp/_tmp_q_${process.pid}.sql`);
   try {
     fs.writeFileSync(tmpSql, sql, 'utf-8');
     const out = execSync(`sqlite3 -json "${db}" ".read ${tmpSql}"`, {

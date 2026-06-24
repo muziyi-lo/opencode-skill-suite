@@ -46,11 +46,24 @@
 
 | Scope | 含义 | 计入 25 条限额 | 可归档 |
 |-------|------|---------------|--------|
-| `project-specific` | 仅限当前项目的技术踩坑 | ✅ 是 | ✅ 90 天后 |
-| `cross-project` | 多项目协作/通用纪律 | ❌ 否 | 🚫 永不 |
-| `opencode-self` | OpenCode 自身机制改进 | ❌ 否 | 🚫 永不 |
+| `project-specific` | 仅限当前项目的技术踩坑 | ✅ 是 | ✅ fixed/verified + ≥30 天 |
+| `cross-project` | 多项目协作/通用纪律 | ❌ 否 | ✅ fixed/verified + ≥30 天 |
+| `opencode-self` | OpenCode 自身机制改进 | ❌ 否 | ✅ fixed/verified + ≥30 天 |
 
 判断标准：仅影响当前技术栈 → project-specific；跨项目协作纪律/通用模式 → cross-project；自省系统/扩展/模板改进 → opencode-self。
+
+### 准入门标准
+
+每条写入 LEARNINGS.md 的条目必须满足 **四个锚点至少一个**：
+
+| 锚点 | 字段 | 判定条件 |
+|------|------|----------|
+| **来源锚点** | `source` | 非默认值（不是 `"analysis"`） |
+| **文件锚点** | `relatedFiles` | 非空，指向具体文件 |
+| **事件锚点** | `summary` | 引用具体命令/错误/配置（如反引号命令、error、路径） |
+| **行动锚点** | `suggestedAction` | 非空，指定修复步骤 |
+
+**被拒典型**：纯观点（"我觉得…"）、无来源无文件无事件的空泛总结。被拒后修正补充锚点即可重新提交。
 
 ### 去重与晋升规则
 
@@ -63,9 +76,10 @@
 | Recurrence ≥ 3 | 晋升 + 触发**自动化预防**（加 lint 规则/guard/测试） |
 | project-specific 超 25 条，或 Status=fixed + >30 天（任意 Scope） | 归档到 ARCHIVED_LEARNINGS.md |
 
-同一 Pattern-Key 的条目在晋升后仍保留在 LEARNINGS.md 中，直到被归档驱逐。Priority=high 或 Recurrence≥2 的条目跳过归档（无论 Scope）。
-- project-specific 超 25 条时批量归档最旧的
-- cross-project / opencode-self 条目即使 fixed 也先归档再保留引用，不永久滞留 LEARNINGS.md
+同一 Pattern-Key 的条目在晋升后仍保留在 LEARNINGS.md 中，直到被归档驱逐。Priority=high/critical 或 Recurrence≥2 的条目跳过归档（无论 Scope）。
+- project-specific 超 25 条时触发批量归档检查
+- 任意 Scope 的 fixed/verified 条目 ≥30 天后纳入归档候选
+- 归档执行 `learnings.mjs archive --all`，不自动触发
 
 ### 记忆层级管理
 
@@ -79,8 +93,7 @@
 
 **升降级规则：**
 - 同一 Pattern-Key 出现 3 次（Recurrence-Count=3）→ 触发自动化预防（lint 规则/guard/测试）
-- cross-project / opencode-self Scope 永不归档
-- Priority=high 或 Recurrence≥2 的条目跳过归档
+- Priority=high/critical 或 Recurrence≥2 的条目跳过归档
 
 **晋升路由**：根据 learning 领域将条目写入对应目标文件，而非全局写入 AGENTS.md：
 - 与某 skill 相关 → 该 skill 的 SKILL.md 常见陷阱表

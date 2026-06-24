@@ -1,5 +1,92 @@
 # Changelog — opencode-self-improve
 
+## v3.7.1 (2026-06-24)
+
+- **修正**: `commands/session-end.md` checkpoint 硬编码 `null` → 改为保留现有 checkpoint，仅在用户明确要求"清除 checkpoint"时才置 null。避免会话中途设的 checkpoint 被 session-end 覆盖丢失
+
+## v3.7.0 (2026-06-23)
+
+- **增强**: `SKILL.md`「何时使用」拓宽触发面 — 新增"记住/记录下来/注意/以后注意/这个是个坑/学到了"等日常记录意图
+- **修复**: `SKILL.md`「触发即记」内联调用路径和 JSON 格式 — AI 可直接用 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs add` 经 stdin 写入，不依赖 slash 命令
+- **架构**: `AGENTS.md` 核心约束新增「主动记录」+ 补全脚本路径 — 系统级规则确保 AI 在对话中主动写入，不依赖技能加载
+- **教训**: [LRN-20260623-001] 单一问题串联暴露多个技能的审查缺口 — 核心行为应下沉为系统约束而非锁在窄触发技能内部
+
+## v3.6.1 (2026-06-22)
+
+**taskCalls 追踪** — session-end 升级为按 task() 结论逐条校验 knowledge coverage：
+
+- **新增**: `session-end.md` 步骤1改为遍历 `taskCalls`，按 `conclusionType`（架构发现/验证通过/缺陷确认/决策驳回）决定是否必须被 learning 覆盖
+- **新增**: `session-state.json` 模板新增 `taskCalls` 数组字段，上限 100 条 FIFO
+- **新增**: `SKILL.md` 核心约束表新增「taskCalls 追踪」行
+
+## v3.6.0 (2026-06-20)
+
+**准入门校验** — 狭窄元领域边界原则落地，拒绝无锚点模糊条目写入 LEARNINGS.md：
+
+- **新增**: `learnings.mjs` `assessAdmissibility()` 准入门校验，在必填/枚举校验后、去重前插入四锚点检查（来源/文件/事件/行动），不满足任一锚点的条目拒绝写入并输出具体引导
+- **增强**: `SKILL.md` 核心约束表新增「准入门」行
+- **文档**: `references/templates.md` 新增准入门标准章节（四锚点表 + 被拒典型）
+- **文档**: `commands/session-learn.md` 步骤 2 补充准入门校验说明
+
+## v3.5.0 (2026-06-19)
+
+**脚本架构重构** — architect agent 审查 5 脚本（1773 行）后执行 P0+P1 优化，消除三套解析器重复、统一晋升判定、清理半孤儿脚本：
+
+- **重构**: 新建 `scripts/lib/parse-entries.mjs` 共享解析器，`learnings.mjs`/`maintain-learnings.mjs`/`session-brief.mjs` 三脚本统一引用，消除字段提取分歧根源
+- **重构**: 新建 `scripts/lib/coverage.mjs`，`scanCoveredPatternKeys`/`checkCoverage` 抽出共享，`maintain-learnings.mjs` 本地实现移除
+- **修复**: `maintain-learnings.mjs` `checkPromotion` 增加 `handled=pending` 过滤，与 `learnings.mjs` 晋升判定对齐，消除假阳性候选（闭合 Handled 字段不一致问题）
+- **修复**: `learnings.mjs` `checkPromotions` 增加 AGENTS.md/SKILL.md 覆盖检查，已覆盖条目从"建议写入"列表分离（闭合 LRN-20260609-033 promotion-before-check-agents）
+- **修复**: `learnings.mjs` `HANDLED_RE` 兼容 `- Handled:` list 格式，与其他字段正则一致（原仅接受 `**Handled**:` bold 格式）
+- **增强**: `maintain-learnings.mjs` 审计报告新增 Handled 分布表（含 no-action 状态识别）
+- **破坏**: 删除 `scripts/diagnose.mjs`（265 行半孤儿脚本，零调用方，信号表过时，与 session-diagnose agent 功能重叠），`SKILL.md` 权限表和 `references/session-diagnosis.md` 同步清理
+- **净减 310 行**（-444/+134）
+
+## v3.4.0 (2026-06-19)
+
+- **增强**: `plugins/self-improve-reminder.ts` 新增用户中断检测（三通道：Esc 工具中止、plan→build 切换、思考期 AbortedError）+ bash 连续失败 recall 提醒 + 频率控制
+- **文档**: `references/self-improve-reminder-design.md` 插件设计说明（三通道源码分析 + 架构图 + 注入位置选择）
+- **文档**: opencode 中断机制与插件钩子完整参考（21 个 hook + 全事件类型，独立文档）
+
+## v3.3.7 (2026-06-19)
+
+**深度审查修复** — thinker agent 审查 learnings 记忆管理系统，发现 28 条问题（4 Critical / 7 High / 12 Medium / 6 Low），全部修复：
+
+- **修复**: `maintain-learnings.mjs` `parseEntries` Recurrence-Count/Pattern-Key 增加 header fallback（旧代码只从 Metadata 的 `- Key:` 格式读取，漏掉 146/198 条新格式 `**Key**:` 条目）
+- **修复**: `learnings.mjs` `checkArchive`/`checkPromotions`/`recall` 生命周期状态对齐 — 识别 `verified`/`critical`，从 `resolved` 迁移到 `verified`
+- **修复**: `learnings.mjs` `updateEntry` 去重匹配后重建全部字段（旧代码仅递增 recurrence，无视 title/status/details 更新）+ 保留旧 `details`/`suggestedAction` 不丢弃
+- **修复**: `learnings.mjs` 6 处 `data.hasOwnProperty()` → `Object.hasOwn(data, ...)` 避免原型覆写风险
+- **修复**: `learnings.mjs` `findExistingByPatternKey` 跨 ARCHIVED_LEARNINGS.md 搜索 + source 标记防误更新已归档条目
+- **修复**: `learnings.mjs` `updateSessionState` 更新路径同步 + `lastUpdate` 时间戳 + `activeLearnings` 50 条封顶清理
+- **修复**: `learnings.mjs` `readStdin` 10 秒超时，意外 `--stdin` 无管道时不再永久挂起
+- **修复**: `diagnose.mjs` 临时文件 `os.tmpdir()` → `.opencode/.tmp/` 避免 external_directory 弹窗
+- **新增**: `learnings.mjs` `archive` 子命令（`--id`/`--all`），从 LEARNINGS.md 移入 ARCHIVED_LEARNINGS.md
+- **增强**: `learnings.mjs` priority/scope/status 值域校验，非法值拒绝写入
+- **增强**: `learnings.mjs` `recall`/`delete` 添加 `--help`
+- **文档**: help 文本新增 `recurrenceOverride` 字段说明，去重 add 内部冗余帮助
+- **维护**: `maintain-learnings.mjs` `ENTRY_RE.lastIndex` 显式重置，`LEARNINGS.md` 修复归档测试造成的损坏行
+
+## v3.3.6 (2026-06-19)
+
+- **修复**: `commands/session-learn.md`·`session-start.md` 源文件（`skills/opencode-self-improve/commands/`）未同步部署副本的修复——部署副本已修对但源头文件旧，AI 审查时发现了不一致
+- **修复**: `references/session-diagnosis.md` 脚本路径 `scripts/diagnose.mjs` → `.opencode/skills/.../diagnose.mjs`
+- **修复**: `scripts/session-query.mjs` 临时 SQL 文件从 `__dirname`（脚本目录）改为 `.opencode/.tmp/`（项目自有临时目录，无跨目录风险）
+
+## v3.3.5 (2026-06-19)
+
+- **重构**: SKILL.md 从 132 行精简至 64 行（≤80 行目标），常见陷阱表外移到 `references/common-traps.md`，安全约束/角色说明/配套信息等段落大幅压缩，核心规则保持 inline
+- **修复**: SKILL.md version 同步 3.3.5（审查发现 frontmatter 仍为旧版）
+- **修复**: `commands/session-learn.md` 步骤 3 更新过时 JSON 输出描述（v3.3.4 已改人话）
+- **修复**: `commands/session-start.md` recall 输出格式描述与实际一致
+- **修复**: `references/session-diagnosis.md`·`commands/session-end.md` 裸名引用 → 完整路径
+- **修复**: SKILL.md §所需权限 `write` → `edit`（OpenCode 实际权限键名）
+- **修复**: `learnings.mjs` `add --help` 过时文本同步
+
+## v3.3.4 (2026-06-19)
+
+- **增强**: `learnings.mjs` 输出从 JSON 改为人话中文 — `add` 输出「✅ 已记录」、`delete` 输出「🗑️ 已删除」、`recall --brief` 输出「[记忆] 找到 N 条」+ 相关度标签、`report` 输出「共 N 条经验建议写入目标文档」。消除 route/promotions/archive/score/matchType 等内部术语
+- **教训**: [LRN-20260619-007] 脚本输出用术语用户看不懂，中文人话更友好
+- **教训**: [LRN-20260619-006] 文档引用文件写裸名导致 AI 找不到，creator checklists/common-traps 新增审查项
+
 ## v3.3.3 (2026-06-18)
 
 - **修复**: `session-diagnose` agent 移除冗余 `write: allow`（权限键不存在），`edit: deny` 保持不变（只读诊断）

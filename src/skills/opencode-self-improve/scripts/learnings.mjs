@@ -1,22 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { parseEntries } from './lib/parse-entries.mjs';
+import { scanCoveredPatternKeys, checkCoverage } from './lib/coverage.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../../../../');
 const LEARNINGS = path.join(ROOT, '.opencode/learnings/LEARNINGS.md');
 const ARCHIVED = path.join(ROOT, '.opencode/learnings/ARCHIVED_LEARNINGS.md');
 const SESSION_STATE = path.join(ROOT, '.opencode/learnings/session-state.json');
-
-const ENTRY_RE = /^## \[(LRN-\d{8}-\d{3})\]\s*(.+)$/gm;
-// Handle both **bold**: and - list: formats
-const PATTERN_KEY_RE = /^(?:\*\*Pattern-Key\*\*|- Pattern-Key):\s*(.+)$/m;
-const RECURRENCE_RE = /^(?:\*\*Recurrence-Count\*\*|- Recurrence-Count):\s*(\d+)$/m;
-const PRIORITY_RE = /^(?:\*\*Priority\*\*|- Priority):\s*(.+)$/m;
-const STATUS_RE = /^(?:\*\*Status\*\*|- Status):\s*(.+)$/m;
-const SCOPE_RE = /^(?:\*\*Scope\*\*|- Scope):\s*(.+)$/m;
-const LOGGED_RE = /^(?:\*\*Logged\*\*|- Logged):\s*(\d{4}-\d{2}-\d{2})/m;
-const RELATED_FILES_RE = /^- Related Files:\s*(.+)$/m;
 
 function today() {
   const d = new Date();
@@ -50,51 +42,61 @@ function findExistingByPatternKey(content, patternKey) {
   if (!patternKey) return null;
   const entries = parseAllEntries(content);
   for (const e of entries) {
-    if (e.patternKey === patternKey) return e;
+    if (e.patternKey === patternKey) return { entry: e, source: 'active' };
+  }
+  // Also check archived entries to prevent duplicate Pattern-Key after archive
+  if (fs.existsSync(ARCHIVED)) {
+    const archivedContent = fs.readFileSync(ARCHIVED, 'utf-8').replace(/\r\n/g, '\n');
+    const archivedEntries = parseAllEntries(archivedContent);
+    for (const e of archivedEntries) {
+      if (e.patternKey === patternKey) return { entry: e, source: 'archived' };
+    }
   }
   return null;
 }
 
 function parseAllEntries(content) {
-  const entries = [];
-  let match;
-  ENTRY_RE.lastIndex = 0;
-  while ((match = ENTRY_RE.exec(content)) !== null) {
-    const id = match[1];
-    const title = match[2].trim();
-    const start = match.index;
-    const nextIdx = content.indexOf('\n## [', start + match[0].length);
-    const block = content.slice(start, nextIdx > start ? nextIdx : undefined);
-    const pkMatch = block.match(PATTERN_KEY_RE);
-    const rcMatch = block.match(RECURRENCE_RE);
-    const prMatch = block.match(PRIORITY_RE);
-    const stMatch = block.match(STATUS_RE);
-    const scMatch = block.match(SCOPE_RE);
-    const lgMatch = block.match(LOGGED_RE);
-    const rfMatch = block.match(RELATED_FILES_RE);
-    entries.push({
-      id, title, block, start,
-      end: nextIdx > start ? nextIdx : content.length,
-      patternKey: pkMatch ? pkMatch[1].trim() : null,
-      recurrence: rcMatch ? parseInt(rcMatch[1], 10) : 0,
-      priority: prMatch ? prMatch[1].trim().toLowerCase() : 'medium',
-      status: stMatch ? stMatch[1].trim().toLowerCase() : 'new',
-      scope: scMatch ? scMatch[1].trim().toLowerCase() : 'project-specific',
-      logged: lgMatch ? lgMatch[1] : null,
-      relatedFiles: rfMatch ? rfMatch[1].trim() : null,
-    });
-  }
-  return entries;
+  return parseEntries(content).map(e => ({ ...e, scope: e.scope || 'project-specific' }));
 }
 
-function incrementRecurrence(content, existing) {
-  const oldRecur = `**Recurrence-Count**: ${existing.recurrence}`;
-  const newRecur = `**Recurrence-Count**: ${existing.recurrence + 1}`;
-  const updated = content.slice(0, existing.start)
-    + existing.block.replace(oldRecur, newRecur)
-      .replace(/^\*\*Status\*\*:\s*(resolved|fixed)$/m, '**Status**: recurrent')
-    + content.slice(existing.end);
-  return updated;
+function updateEntry(content, existing, data) {
+  const newRecur = Object.hasOwn(data, 'recurrenceOverride')
+    ? data.recurrenceOverride
+    : existing.recurrence + 1;
+  const lines = [];
+  lines.push(`## [${existing.id}] ${data.title || existing.title}`);
+  lines.push('');
+  lines.push(`**Logged**: ${existing.logged || today()}`);
+  lines.push(`**Priority**: ${data.priority || existing.priority || 'medium'}`);
+  lines.push(`**Status**: ${data.status || existing.status || 'new'}`);
+  lines.push(`**Scope**: ${data.scope || existing.scope || 'project-specific'}`);
+  lines.push(`**Pattern-Key**: ${data.patternKey || existing.patternKey}`);
+  lines.push(`**Recurrence-Count**: ${newRecur}`);
+  lines.push(`**Handled**: ${data.handled || existing.handled || 'pending'}`);
+  lines.push('');
+  lines.push('### Summary');
+  lines.push('');
+  lines.push(data.summary || '(summary)');
+  lines.push('');
+  if (Object.hasOwn(data, 'details') ? data.details : existing.details) {
+    lines.push('### Details');
+    lines.push('');
+    lines.push(Object.hasOwn(data, 'details') ? (data.details || '') : existing.details);
+    lines.push('');
+  }
+  if (Object.hasOwn(data, 'suggestedAction') ? data.suggestedAction : existing.suggestedAction) {
+    lines.push('### Suggested Action');
+    lines.push('');
+    lines.push(Object.hasOwn(data, 'suggestedAction') ? (data.suggestedAction || '') : existing.suggestedAction);
+    lines.push('');
+  }
+  lines.push('### Metadata');
+  lines.push('');
+  lines.push(`- Source: ${data.source || 'analysis'}`);
+  lines.push(`- Scope: ${data.scope || existing.scope || 'project-specific'}`);
+  if (data.relatedFiles || existing.relatedFiles) lines.push(`- Related Files: ${data.relatedFiles || existing.relatedFiles}`);
+  lines.push('- See Also:');
+  return content.slice(0, existing.start) + lines.join('\n') + content.slice(existing.end);
 }
 
 function formatEntry(id, data) {
@@ -107,6 +109,7 @@ function formatEntry(id, data) {
   lines.push(`**Scope**: ${data.scope || 'project-specific'}`);
   lines.push(`**Pattern-Key**: ${data.patternKey}`);
   lines.push(`**Recurrence-Count**: 1`);
+  lines.push(`**Handled**: ${data.handled || 'pending'}`);
   lines.push('');
   lines.push('### Summary');
   lines.push('');
@@ -133,15 +136,57 @@ function formatEntry(id, data) {
   return lines.join('\n');
 }
 
+function assessAdmissibility(data) {
+  const reasons = [];
+  const hasSourceAnchor = data.source && data.source !== 'analysis';
+  const hasFileAnchor = data.relatedFiles && data.relatedFiles.trim().length > 0;
+  const hasEventAnchor = data.summary && /[`:]|error|exit.?code|路径|配置|命令|报错|失败|提示|warn|err|fail|（.*?）/.test(data.summary);
+  const hasActionAnchor = data.suggestedAction && data.suggestedAction.trim().length > 0;
+  const anchorsPresent = [hasSourceAnchor, hasFileAnchor, hasEventAnchor, hasActionAnchor];
+  const anchorsMet = anchorsPresent.some(Boolean);
+
+  if (!anchorsMet) {
+    const hints = [];
+    if (!hasSourceAnchor) hints.push('设置 source 为 conversation / error / user_feedback');
+    if (!hasFileAnchor) hints.push('补充 relatedFiles 指向具体文件');
+    if (!hasEventAnchor) hints.push('在 summary 中引用具体命令/错误/配置（如 \`命令\`、error、路径）');
+    if (!hasActionAnchor) hints.push('添加 suggestedAction 指定修复步骤');
+    reasons.push(`缺少可验证锚点（来源/文件/事件/行动四项至少填一项）\n      建议：${hints.join('；')}`);
+  }
+
+  const opinionPattern = /我觉得|我认为|应该|建议|prefer|better to/i;
+  if (!anchorsMet && (opinionPattern.test(data.summary || '') || opinionPattern.test(data.title || ''))) {
+    reasons.push('纯主观观点，缺乏具体事件驱动');
+  }
+
+  return { admissible: reasons.length === 0, reasons };
+}
+
 function updateSessionState(id, title) {
   if (!fs.existsSync(SESSION_STATE)) return;
   const raw = fs.readFileSync(SESSION_STATE, 'utf-8');
   let state;
   try { state = JSON.parse(raw); } catch { return; }
+  if (!state.activeLearnings) state.activeLearnings = [];
   if (!state.activeLearnings.includes(id)) {
     state.activeLearnings.push(id);
   }
+  // Trim activeLearnings if over 50, removing fixed/verified entries first
+  if (state.activeLearnings.length > 50) {
+    const content = readLearnings();
+    const entries = parseAllEntries(content);
+    const statusOrder = { fixed: 0, verified: 0, archived: 1, resolved: 2, new: 3, recurrent: 4 };
+    state.activeLearnings.sort((a, b) => {
+      const ea = entries.find(e => e.id === a);
+      const eb = entries.find(e => e.id === b);
+      const sa = (ea ? (statusOrder[ea.status] ?? 3) : 3);
+      const sb = (eb ? (statusOrder[eb.status] ?? 3) : 3);
+      return sa - sb;
+    });
+    state.activeLearnings = state.activeLearnings.slice(0, 50);
+  }
   state.lastTopic = title;
+  state.lastUpdate = new Date().toISOString();
   fs.writeFileSync(SESSION_STATE, JSON.stringify(state, null, 2) + '\n');
 }
 
@@ -173,12 +218,13 @@ function determineRoute(entry) {
 
 function checkPromotions(content) {
   const entries = parseAllEntries(content);
-  const promotions = [];
+  const candidates = [];
   for (const e of entries) {
-    const needsPromotion = e.recurrence >= 2 || e.priority === 'high';
+    if (e.handled !== 'pending') continue;
+    const needsPromotion = e.recurrence >= 2 || e.priority === 'high' || e.priority === 'critical';
     if (!needsPromotion) continue;
     const route = determineRoute(e);
-    promotions.push({
+    candidates.push({
       id: e.id,
       patternKey: e.patternKey,
       title: e.title,
@@ -186,7 +232,14 @@ function checkPromotions(content) {
       route: route,
     });
   }
-  return promotions;
+  const coveredKeys = scanCoveredPatternKeys(ROOT);
+  const coverage = checkCoverage(candidates, coveredKeys);
+  return {
+    promotions: coverage.uncovered,
+    coveredPromotions: candidates.filter(e => coveredKeys.has(e.patternKey) || coveredKeys.has(e.id)),
+    totalCandidates: candidates.length,
+    coveredCount: coverage.covered,
+  };
 }
 
 function checkArchive(content) {
@@ -196,9 +249,9 @@ function checkArchive(content) {
 
   const archivable = [];
   for (const e of entries) {
-    if (e.priority === 'high') continue;
+    if (e.priority === 'high' || e.priority === 'critical') continue;
     if (e.recurrence >= 2) continue;
-    if (e.status !== 'fixed' && e.status !== 'resolved') continue;
+    if (e.status !== 'fixed' && e.status !== 'verified') continue;
     if (!e.logged) continue;
     const days = daysSince(e.logged);
     if (days >= 30) {
@@ -213,8 +266,71 @@ function checkArchive(content) {
   };
 }
 
+function formatHumanOutput(opts) {
+  const { results, promotions, coveredCount, archive, handledStats } = opts;
+  const lines = [];
+
+  // results section
+  if (results) {
+    for (const r of results.added || []) {
+      lines.push(`✅ 已记录：${r.title}`);
+    }
+    for (const r of results.updated || []) {
+      lines.push(`🔄 已更新：${r.title}`);
+    }
+    if (results.added?.length || results.updated?.length) lines.push('');
+  }
+
+  // handled stats section
+  if (handledStats) {
+    lines.push(`📊 Handled 分布:`);
+    for (const [k, v] of Object.entries(handledStats)) {
+      lines.push(`  ${k}: ${v}`);
+    }
+    lines.push('');
+  }
+
+  // promotions section
+  const promoLines = [];
+  if (coveredCount > 0) {
+    promoLines.push(`✅ 已覆盖跳过: ${coveredCount} 条（已在 AGENTS.md/SKILL.md 中嵌入）`);
+  }
+  if (promotions?.length) {
+    promoLines.push(`共 ${promotions.length} 条经验建议写入目标文档：`);
+  }
+  for (const p of promotions || []) {
+    const target = p.route?.target;
+    if (!target) continue;
+    const cleanTarget = target.replace(/（grep 确认是否已覆盖）/, '');
+    const action = p.route.type === 'command' ? '写进命令文档' :
+                   p.route.type === 'agent' ? '写进 Agent 配置' :
+                   p.route.type === 'cross-domain' ? '加到全局规则' :
+                   '写进技能文档';
+    promoLines.push(`  • ${cleanTarget}（${action}）`);
+  }
+  if (promoLines.length) {
+    lines.push(...promoLines);
+    lines.push('');
+  }
+
+  // archive section
+  if (archive) {
+    const pCount = archive.projectSpecificCount || 0;
+    const archivableCount = (archive.archivable || []).length;
+    const notes = [];
+    notes.push(`项目专属条目 ${pCount} 条`);
+    if (archivableCount) notes.push(`${archivableCount} 条超过 30 天可归档`);
+    if (notes.length) {
+      lines.push(`📦 ${notes.join('，')}`);
+      lines.push('');
+    }
+  }
+
+  return lines.join('\n');
+}
+
 function processEntries(dataArray) {
-  let content = fs.readFileSync(LEARNINGS, 'utf-8').replace(/\r\n/g, '\n');
+  let content = readLearnings();
   const results = { added: [], updated: [] };
 
   for (const data of dataArray) {
@@ -223,10 +339,38 @@ function processEntries(dataArray) {
       continue;
     }
 
+    // Validate enum fields
+    const validPriorities = ['high', 'medium', 'low', 'critical'];
+    const validScopes = ['project-specific', 'cross-project', 'opencode-self'];
+    const validStatuses = ['new', 'fixed', 'verified', 'recurrent', 'archived'];
+    if (data.priority && !validPriorities.includes(data.priority)) {
+      results.added.push({ title: data.title, error: `无效 priority: ${data.priority}（有效值: ${validPriorities.join(', ')}）`, action: 'skipped' });
+      continue;
+    }
+    if (!validScopes.includes(data.scope)) {
+      results.added.push({ title: data.title, error: `无效 scope: ${data.scope}（有效值: ${validScopes.join(', ')}）`, action: 'skipped' });
+      continue;
+    }
+    if (data.status && !validStatuses.includes(data.status)) {
+      results.added.push({ title: data.title, error: `无效 status: ${data.status}（有效值: ${validStatuses.join(', ')}）`, action: 'skipped' });
+      continue;
+    }
+
+    const { admissible, reasons } = assessAdmissibility(data);
+    if (!admissible) {
+      results.added.push({ title: data.title, error: `不满足 LEARNINGS 准入门条件\n      原因：${reasons.join('\n      ')}`, action: 'skipped' });
+      continue;
+    }
+
     const existing = findExistingByPatternKey(content, data.patternKey);
     if (existing) {
-      content = incrementRecurrence(content, existing);
-      results.updated.push({ id: existing.id, title: existing.title, recurrence: existing.recurrence + 1, action: 'incremented' });
+      if (existing.source === 'archived') {
+        results.added.push({ id: existing.entry.id, title: data.title, error: `Pattern-Key 冲突：已归档条目 ${existing.entry.id} 使用相同键`, action: 'skipped' });
+        continue;
+      }
+      content = updateEntry(content, existing.entry, data);
+      results.updated.push({ id: existing.entry.id, title: data.title || existing.entry.title, action: 'updated' });
+      updateSessionState(existing.entry.id, data.title || existing.entry.title);
     } else {
       const id = nextId(content);
       const entry = formatEntry(id, data);
@@ -252,9 +396,21 @@ function normalizePrefix(pk) {
   return PREFIX_ALIASES[prefix] || prefix;
 }
 
+function readArchived() {
+  if (!fs.existsSync(ARCHIVED)) return '';
+  return fs.readFileSync(ARCHIVED, 'utf-8').replace(/\r\n/g, '\n');
+}
+
 function recallByTask(task, limit = 8) {
-  const content = fs.readFileSync(LEARNINGS, 'utf-8').replace(/\r\n/g, '\n');
+  const content = readLearnings();
   const entries = parseAllEntries(content);
+  // Also search archived entries so archived knowledge remains discoverable
+  const archivedContent = readArchived();
+  const archivedEntries = archivedContent ? parseAllEntries(archivedContent) : [];
+  for (const e of archivedEntries) {
+    e._archived = true;
+    entries.push(e);
+  }
   const taskLower = task.toLowerCase();
 
   // Support both English (space-separated) and CJK (bigram-based) matching
@@ -334,6 +490,10 @@ function recallByTask(task, limit = 8) {
     }
   }
 
+  // Lower weight for archived entries so active entries rank higher
+  for (const s of scored) {
+    if (s.entry._archived) s.score *= 0.85;
+  }
   scored.sort((a, b) => b.score - a.score);
   const top = scored.slice(0, limit);
 
@@ -349,24 +509,40 @@ function recallByTask(task, limit = 8) {
       status: r.entry.status,
       priority: r.entry.priority,
       recurrence: r.entry.recurrence,
+      handled: r.entry.handled || 'pending',
       summary: r.summary,
+      archived: r.entry._archived || false,
     })),
-    warnings: top.filter(r => r.entry.status === 'recurrent' || r.entry.recurrence >= 3).map(r => ({
+    warnings: top.filter(r => r.entry.status === 'recurrent' || (r.entry.recurrence >= 3 && r.entry.status !== 'fixed' && r.entry.status !== 'verified')).map(r => ({
       id: r.entry.id,
       title: r.entry.title,
+      recurrence: r.entry.recurrence,
       reason: r.entry.recurrence >= 3 ? `重复出现 ${r.entry.recurrence} 次` : '已标记为 recurrent',
       patternKey: r.entry.patternKey,
     })),
   };
 }
 
-function readStdin() {
+function readStdin(timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
     const chunks = [];
+    const timer = setTimeout(() => {
+      process.stdin.removeAllListeners('data');
+      process.stdin.removeAllListeners('end');
+      process.stdin.removeAllListeners('error');
+      reject(new Error(`stdin 读取超时 (${timeoutMs}ms)，请检查是否有管道输入`));
+    }, timeoutMs);
     process.stdin.on('data', c => chunks.push(c));
-    process.stdin.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
-    process.stdin.on('error', reject);
+    process.stdin.on('end', () => { clearTimeout(timer); resolve(Buffer.concat(chunks).toString('utf-8')); });
+    process.stdin.on('error', (err) => { clearTimeout(timer); reject(err); });
   });
+}
+
+function readLearnings() {
+  if (!fs.existsSync(LEARNINGS)) {
+    fs.writeFileSync(LEARNINGS, '# LEARNINGS\n\n');
+  }
+  return fs.readFileSync(LEARNINGS, 'utf-8').replace(/\r\n/g, '\n');
 }
 
 async function main() {
@@ -379,8 +555,12 @@ async function main() {
   node ... add --stdin                     ← 读取 stdin（显式模式）
   node ... recall --task "<描述>"           ← 按任务召回相关条目
   node ... recall --task "<描述>" --limit 5
+  node ... recall --help                    ← 查看用法
   node ... delete --id <LRN-ID>            ← 按 ID 删除
   node ... delete --key <Pattern-Key>      ← 按 Pattern-Key 删除
+  node ... delete --help                   ← 查看用法
+  node ... archive --id <LRN-ID>           ← 按 ID 归档
+  node ... archive --all [--yes]            ← 归档所有候选条目
   node ... report                          ← 晋升 + 归档报告
 
 JSON 字段（每个条目）:
@@ -393,7 +573,9 @@ JSON 字段（每个条目）:
   details          (可选) 详情
   suggestedAction  (可选) 改进建议
   source           (可选) 来源
+  handled          (可选) pending | covered | embedded | superseded | no-action (default pending)
   relatedFiles     (可选) 相关文件路径
+  recurrenceOverride (可选) 覆盖自动递增的 Recurrence-Count（用于修正已修复条目的计数）
 
 recall 模式:
   接受 --task 描述当前任务，按 Pattern-Key 前缀 + 关键词匹配召回相关条目。
@@ -402,27 +584,37 @@ recall 模式:
 
 Windows 注意:
    PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
-   推荐用 stdin 模式:
-     Get-Content learnings.json -Raw | node ... add
-   或在 PowerShell 中用此处字符串 + --stdin:
-    @'
-    [{...}]
-    '@ | node ... add --stdin
+ 推荐用 stdin 模式:
+      Get-Content learnings.json -Raw | node ... add
+     或在 PowerShell 中用变量赋值后管道（避免 here-string 直接管道导致解析错误）:
+     $json = @'
+     [{...}]
+     '@
+     $json | node ... add --stdin
 
-输出: 处理后自动输出 JSON 报告，含 promotions + archive 检查。`);
+输出: 处理后输出人话报告，列出新增/更新的条目 + 建议写入的目标文档。`);
     return;
   }
 
   if (subcommand === 'report') {
-    const content = fs.readFileSync(LEARNINGS, 'utf-8').replace(/\r\n/g, '\n');
-    const promotions = checkPromotions(content);
+    const content = readLearnings();
+    const entries = parseAllEntries(content);
+    const handledStats = {};
+    for (const e of entries) {
+      const h = e.handled || 'pending';
+      handledStats[h] = (handledStats[h] || 0) + 1;
+    }
+    const promoResult = checkPromotions(content);
     const archive = checkArchive(content);
-    const report = { promotions, archive };
-    console.log(JSON.stringify(report, null, 2));
+    console.log(formatHumanOutput({ promotions: promoResult.promotions, coveredCount: promoResult.coveredCount, archive, handledStats }));
     return;
   }
 
   if (subcommand === 'recall') {
+    if (process.argv.includes('--help')) {
+      console.log('用法: node ... recall --task "<任务描述>" [--brief] [--limit <N>]\n按 Pattern-Key 前缀 + 关键词匹配召回相关条目。');
+      return;
+    }
     const taskIdx = process.argv.indexOf('--task');
     const limitIdx = process.argv.indexOf('--limit');
     const brief = process.argv.includes('--brief');
@@ -431,26 +623,36 @@ Windows 注意:
     if (!task) { console.error('请提供 --task "<任务描述>"'); process.exit(1); }
     const result = recallByTask(task, limit);
     if (brief) {
-      const compact = {
-        task: result.task,
-        results: result.results.map(r => ({
-          id: r.id, title: r.title, score: r.score, matchType: r.matchType,
-          status: r.status, recurrence: r.recurrence,
-        })),
-        warnings: result.warnings,
-      };
-      process.stdout.write(JSON.stringify(compact) + '\n');
+      const lines = [`[记忆] 找到 ${result.results.length} 条相关经验：`];
+      const scoreLabel = s => s >= 0.7 ? '高相关' : s >= 0.4 ? '中相关' : '低相关';
+      for (const r of result.results) {
+        lines.push(`  - [${r.id}] ${r.title}（${scoreLabel(r.score)}）`);
+      }
+      if (result.warnings.length) {
+        lines.push('');
+        lines.push('⚠️ 注意：以下问题反复出现：');
+        for (const w of result.warnings) {
+          const cnt = w.recurrence || 1;
+          lines.push(`  - ${w.title} — 第 ${cnt} 次出现`);
+        }
+      }
+      process.stdout.write(lines.join('\n') + '\n');
     } else {
+      // Full output still JSON for programmatic use
       process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     }
     process.exit(0);
   }
 
   if (subcommand === 'delete') {
+    if (process.argv.includes('--help')) {
+      console.log('用法: node ... delete --id <LRN-ID> | --key <Pattern-Key>\n按 ID 或 Pattern-Key 删除条目。');
+      return;
+    }
     const id = process.argv.indexOf('--id') >= 0 ? process.argv[process.argv.indexOf('--id') + 1] : null;
     const key = process.argv.indexOf('--key') >= 0 ? process.argv[process.argv.indexOf('--key') + 1] : null;
     if (!id && !key) { console.error('请提供 --id <LRN-ID> 或 --key <Pattern-Key>'); process.exit(1); }
-    let content = fs.readFileSync(LEARNINGS, 'utf-8').replace(/\r\n/g, '\n');
+    let content = readLearnings();
     const entries = parseAllEntries(content);
     const target = id ? entries.find(e => e.id === id) : entries.find(e => e.patternKey === key);
     if (!target) { console.error(`未找到${id ? ' ID: ' + id : ' Pattern-Key: ' + key}`); process.exit(1); }
@@ -459,11 +661,213 @@ Windows 注意:
     fs.writeFileSync(LEARNINGS, content.replace(/\n/g, '\r\n'));
     // Clean session-state if present
     if (fs.existsSync(SESSION_STATE)) {
-      const state = JSON.parse(fs.readFileSync(SESSION_STATE, 'utf-8'));
-      state.activeLearnings = (state.activeLearnings || []).filter(a => a !== target.id);
-      fs.writeFileSync(SESSION_STATE, JSON.stringify(state, null, 2) + '\n');
+      try {
+        const state = JSON.parse(fs.readFileSync(SESSION_STATE, 'utf-8'));
+        state.activeLearnings = (state.activeLearnings || []).filter(a => a !== target.id);
+        fs.writeFileSync(SESSION_STATE, JSON.stringify(state, null, 2) + '\n');
+      } catch { /* session-state 损坏，跳过清理 */ }
     }
-    console.log(JSON.stringify({ deleted: { id: target.id, title: target.title, patternKey: target.patternKey } }, null, 2));
+    console.log(`🗑️ 已删除：${target.title}`);
+    return;
+  }
+
+  if (subcommand === 'scan') {
+    if (process.argv.includes('--help')) {
+      console.log('用法: node ... scan --skill <技能名> [--dry-run]\n扫描技能文档与 LEARNINGS.md 的覆盖度，建议 handled=covered。\n--dry-run 仅预览不写入。');
+      return;
+    }
+    const skillName = process.argv.indexOf('--skill') >= 0 ? process.argv[process.argv.indexOf('--skill') + 1] : null;
+    const scanDryRun = process.argv.includes('--dry-run');
+    if (!skillName) { console.error('请提供 --skill <技能名>'); process.exit(1); }
+
+    // Find skill directory
+    const skillDir = path.join(ROOT, '.opencode/skills', skillName);
+    if (!fs.existsSync(skillDir)) { console.error('技能目录不存在: ' + skillDir); process.exit(1); }
+
+    // Read skill docs for keyword extraction
+    const skillContent = [];
+    const skillFiles = ['SKILL.md', 'references/common-traps.md', 'references/checklists.md', 'references/templates.md'];
+    for (const f of skillFiles) {
+      const fp = path.join(skillDir, f);
+      if (fs.existsSync(fp)) skillContent.push(fs.readFileSync(fp, 'utf-8').replace(/\r\n/g, '\n'));
+    }
+    const combined = skillContent.join('\n').toLowerCase();
+
+    // Read learnings entries with Related Files pointing to this skill
+    const learningsContent = readLearnings();
+    const entries = parseAllEntries(learningsContent);
+    const candidates = entries.filter(e =>
+      e.relatedFiles && e.relatedFiles.includes(skillName) && (e.handled || 'pending') === 'pending'
+    );
+
+    if (!candidates.length) { console.log('未找到待评估条目'); return; }
+
+    // Simple keyword coverage check: extract key phrases from each entry's title/summary
+    let suggestCount = 0;
+    for (const e of candidates) {
+      const keywords = (e.title + ' ' + (e.summary || '')).toLowerCase()
+        .split(/[\s,;\-–—]+/).filter(w => w.length > 3).slice(0, 10);
+      const matchCount = keywords.filter(w => combined.includes(w)).length;
+      const ratio = keywords.length > 0 ? matchCount / keywords.length : 0;
+      const suggestion = ratio >= 0.4 ? 'covered' : 'pending';
+      if (suggestion === 'covered') suggestCount++;
+      console.log(`  [${e.id}] ${e.title} — 匹配 ${matchCount}/${keywords.length} → ${suggestion}`);
+    }
+    console.log(`\n建议 covered: ${suggestCount} / ${candidates.length}`);
+    return;
+  }
+
+  if (subcommand === 'archive') {
+    if (process.argv.includes('--help')) {
+      console.log('用法:\n  node ... archive --id <LRN-ID>           ← 按 ID 归档\n  node ... archive --by-handled <值> [--dry-run] [--yes]  ← 按 Handled 状态批量归档（值: covered/embedded/no-action）\n  node ... archive --select <值>         ← 输出候选 ID（可管道）\n  node ... archive --commit               ← 从 stdin 读 ID 列表执行归档');
+      return;
+    }
+
+    const id = process.argv.indexOf('--id') >= 0 ? process.argv[process.argv.indexOf('--id') + 1] : null;
+    const byHandled = process.argv.indexOf('--by-handled') >= 0 ? process.argv[process.argv.indexOf('--by-handled') + 1] : null;
+    const bySelect = process.argv.indexOf('--select') >= 0 ? process.argv[process.argv.indexOf('--select') + 1] : null;
+    const commitFlag = process.argv.includes('--commit');
+    const allFlag = process.argv.includes('--all') || !!byHandled;
+    const dryRun = process.argv.includes('--dry-run');
+    if (!id && !byHandled && !bySelect && !commitFlag) { console.error('请提供 --id, --by-handled, --select, 或 --commit'); process.exit(1); }
+
+    let content = readLearnings();
+    const entries = parseAllEntries(content);
+
+    // Support --select (output candidate IDs to stdout, pipeable)
+    if (bySelect) {
+      const validHandled = ['covered', 'embedded', 'no-action', 'pending'];
+      if (!validHandled.includes(bySelect)) { console.error('有效值: ' + validHandled.join(', ')); process.exit(1); }
+      const matched = entries.filter(e => (e.handled || 'pending') === bySelect && e.status !== 'archived');
+      for (const m of matched) console.log(m.id);
+      return;
+    }
+
+    // Support --commit (read IDs from stdin and archive them)
+    if (commitFlag) {
+      const input = await readStdin(30000);
+      const ids = input.trim().split(/\s+/).filter(Boolean);
+      if (!ids.length) { console.log('stdin 无 ID'); return; }
+      const toArchive = ids.map(id => entries.find(e => e.id === id)).filter(Boolean);
+      if (!toArchive.length) { console.log('stdin 中无匹配的 ID'); return; }
+      toArchive.sort((a, b) => b.start - a.start);
+      const result = await doMoveToArchive(toArchive);
+      if (result.length) {
+        for (const t of result) content = content.slice(0, t.start) + content.slice(t.end);
+        content = content.replace(/\n{3,}/g, '\n\n');
+        fs.writeFileSync(LEARNINGS, content.replace(/\n/g, '\r\n'));
+        for (const t of result) console.log(`📦 已归档：${t.title}`);
+      }
+      return;
+    }
+
+    async function doMoveToArchive(targets) {
+      let archivedContent = '';
+      if (fs.existsSync(ARCHIVED)) {
+        archivedContent = fs.readFileSync(ARCHIVED, 'utf-8').replace(/\r\n/g, '\n');
+      } else {
+        archivedContent = '# Archived Learnings\n\n';
+      }
+      const archivedEntries = parseAllEntries(archivedContent);
+
+      const result = [];
+      for (const target of targets) {
+        if (archivedEntries.some(e => e.id === target.id)) {
+          console.log(`⏭️ 跳过（已在归档中）：${target.title}`);
+          continue;
+        }
+        result.push(target);
+        archivedContent = archivedContent.trimEnd() + '\n\n' + target.block + '\n';
+      }
+      if (!result.length) return result;
+
+      // Write ARCHIVED first: if this fails, LEARNINGS is untouched
+      try {
+        fs.writeFileSync(ARCHIVED, archivedContent.replace(/\n/g, '\r\n'));
+      } catch (err) {
+        console.error(`归档写入失败: ${err.message}`);
+        return [];
+      }
+      return result;
+    }
+
+    // Collect archivables
+    const candidates = [];
+    if (byHandled) {
+      // Select by handled status
+      for (const e of entries) {
+        if ((e.handled || 'pending') === byHandled && e.status !== 'archived') candidates.push(e);
+      }
+    } else {
+      // Legacy filter: fixed/verified, non-high, >= 30 days
+      for (const e of entries) {
+        if (e.priority === 'high' || e.priority === 'critical') continue;
+        if (e.recurrence >= 2) continue;
+        if (e.status !== 'fixed' && e.status !== 'verified') continue;
+        if (!e.logged) continue;
+        if (daysSince(e.logged) >= 30) candidates.push(e);
+      }
+    }
+
+    const toArchive = [];
+    if (id) {
+      const target = entries.find(e => e.id === id);
+      if (!target) { console.error(`未找到 ID: ${id}`); process.exit(1); }
+      toArchive.push(target);
+    } else {
+      if (!candidates.length) { console.log('📦 无可归档条目'); return; }
+      toArchive.push(...candidates);
+    }
+
+    if (dryRun) {
+      console.log(`📋 预览：将归档 ${toArchive.length} 条：`);
+      for (const t of toArchive) console.log(`  - [${t.id}] ${t.title}`);
+      return;
+    }
+
+    // --all/by-handled requires confirmation (--yes to skip in non-TTY/automation)
+    if (allFlag || byHandled) {
+      console.log(`即将归档 ${toArchive.length} 条条目：`);
+      for (const t of toArchive.slice(0, 5)) console.log(`  - [${t.id}] ${t.title}`);
+      if (toArchive.length > 5) console.log(`  ... 等共 ${toArchive.length} 条`);
+      if (process.argv.includes('--yes')) {
+        // Explicit --yes flag skips confirmation
+      } else if (process.stdin.isTTY) {
+        console.log('确认执行？(y/N)');
+        const readline = await import('readline');
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        const answer = await new Promise(resolve => rl.question('', resolve));
+        rl.close();
+        if (answer.toLowerCase() !== 'y') { console.log('已取消'); return; }
+      } else {
+        console.error('非交互式环境：请添加 --yes 确认归档，或先执行 --dry-run 预览');
+        return;
+      }
+    }
+
+    toArchive.sort((a, b) => b.start - a.start);
+    const result = await doMoveToArchive(toArchive);
+    if (!result.length) return;
+    for (const target of result) {
+      content = content.slice(0, target.start) + content.slice(target.end);
+    }
+    content = content.replace(/\n{3,}/g, '\n\n');
+    fs.writeFileSync(LEARNINGS, content.replace(/\n/g, '\r\n'));
+
+    // Clean session-state
+    if (fs.existsSync(SESSION_STATE)) {
+      try {
+        const state = JSON.parse(fs.readFileSync(SESSION_STATE, 'utf-8'));
+        const archivedIds = result.map(e => e.id);
+        state.activeLearnings = (state.activeLearnings || []).filter(a => !archivedIds.includes(a));
+        state.lastUpdate = new Date().toISOString();
+        fs.writeFileSync(SESSION_STATE, JSON.stringify(state, null, 2) + '\n');
+      } catch { /* session-state 损坏，跳过清理 */ }
+    }
+
+    for (const target of result) {
+      console.log(`📦 已归档：${target.title}`);
+    }
     return;
   }
 
@@ -474,34 +878,11 @@ Windows 注意:
 
   if (process.argv.includes('--help')) {
     console.log(`用法:
-  node ... add --json '[...]'
+  node ... add --json '[...]'              ← 添加条目
   node ... add < learnings.json
   node ... add --stdin                     ← 读取 stdin（显式模式）
-  node ... delete --id <LRN-ID>            ← 按 ID 删除
-  node ... delete --key <Pattern-Key>      ← 按 Pattern-Key 删除
 
-JSON 字段（每个条目）:
-  title            (必填) 条目标题
-  patternKey       (必填) 去重键
-  scope            (必填) project-specific | cross-project | opencode-self
-  priority         (可选) high | medium | low (默认 medium)
-  status           (可选) new | fixed | verified | recurrent | archived (default new)
-  summary          (必填) 摘要
-  details          (可选) 详情
-  suggestedAction  (可选) 改进建议
-  source           (可选) 来源
-  relatedFiles     (可选) 相关文件路径
-
-Windows 注意:
-   PowerShell 传 --json 时会附带外层引号导致 JSON 解析失败。
-   推荐用 stdin 模式:
-     Get-Content learnings.json -Raw | node ... add
-   或在 PowerShell 中用此处字符串 + --stdin:
-    @'
-    [{...}]
-    '@ | node ... add --stdin
-
-输出: 处理后自动输出 JSON 报告，含 promotions + archive 检查。`);
+字段说明与完整用法见顶层 --help（不带子命令运行）。`);
     return;
   }
 
@@ -530,13 +911,49 @@ Windows 注意:
   const dataArray = Array.isArray(raw) ? raw : [raw];
   const results = processEntries(dataArray);
 
-  // Post-process: report + check promotions + archive
-  const content = fs.readFileSync(LEARNINGS, 'utf-8').replace(/\r\n/g, '\n');
-  const promotions = checkPromotions(content);
-  const archive = checkArchive(content);
+  // Show only what was just added/updated (not all historical promotions)
+  const lines = [];
+  for (const r of results.added || []) {
+    if (r.error) {
+      lines.push(`❌ 跳过：${r.title} — ${r.error}`);
+    } else {
+      lines.push(`✅ 已记录：${r.title}`);
+    }
+  }
+  for (const r of results.updated || []) {
+    lines.push(`🔄 已更新：${r.title}`);
+  }
+  if (!lines.length) lines.push('✅ 无变更');
+  process.stdout.write(lines.join('\n') + '\n');
 
-  const report = { results, promotions, archive };
-  process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+  // Post-add: scan new/updated entries for coverage
+  const scanLines = [];
+  for (const item of dataArray) {
+    if (!item.relatedFiles) continue;
+    const skillMatch = item.relatedFiles.match(/\.opencode\/skills\/([^/]+)/);
+    if (!skillMatch) continue;
+    const skillName = skillMatch[1];
+    const skillDir = path.join(ROOT, '.opencode/skills', skillName);
+    if (!fs.existsSync(skillDir)) continue;
+
+    const skillContent = [];
+    for (const f of ['SKILL.md', 'references/common-traps.md']) {
+      const fp = path.join(skillDir, f);
+      if (fs.existsSync(fp)) skillContent.push(fs.readFileSync(fp, 'utf-8').replace(/\r\n/g, '\n'));
+    }
+    if (!skillContent.length) continue;
+
+    const combined = skillContent.join('\n').toLowerCase();
+    const keywords = ((item.title || '') + ' ' + (item.summary || '')).toLowerCase()
+      .split(/[\s,;\-–—]+/).filter(w => w.length > 3).slice(0, 10);
+    const matchCount = keywords.filter(w => combined.includes(w)).length;
+    const ratio = keywords.length > 0 ? matchCount / keywords.length : 0;
+    const suggestion = ratio >= 0.4 ? 'covered' : 'pending';
+
+    scanLines.push(`📋 覆盖度: [${item.title || '(untitled)'}] → ${skillName}，匹配 ${matchCount}/${keywords.length} → 建议 handled=${suggestion}`);
+  }
+  if (scanLines.length) process.stdout.write('\n' + scanLines.join('\n') + '\n');
+
   process.exit(0);
 }
 

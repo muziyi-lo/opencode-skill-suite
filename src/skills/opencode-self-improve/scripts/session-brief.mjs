@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { parseEntries } from './lib/parse-entries.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../../../../');
@@ -26,30 +27,8 @@ function parseFrontmatter(content) {
 
 // ─── LEARNINGS ───
 
-const LRN_RE = /^## \[(LRN-\d{8}-\d{3})\]\s*(.+)$/gm;
-const PK_RE = /^(?:\*\*Pattern-Key\*\*|- Pattern-Key):\s*(.+)$/m;
-const PRI_RE = /^(?:\*\*Priority\*\*|- Priority):\s*(.+)$/m;
-const STA_RE = /^(?:\*\*Status\*\*|- Status):\s*(.+)$/m;
-const SCO_RE = /^(?:\*\*Scope\*\*|- Scope):\s*(.+)$/m;
-
 function parseLearnings(content) {
-  const entries = [];
-  let m;
-  LRN_RE.lastIndex = 0;
-  while ((m = LRN_RE.exec(content)) !== null) {
-    const start = m.index;
-    const end = content.indexOf('\n## [', start + m[0].length);
-    const block = content.slice(start, end > start ? end : undefined);
-    entries.push({
-      id: m[1],
-      title: m[2].trim(),
-      patternKey: block.match(PK_RE)?.[1]?.trim() || null,
-      priority: block.match(PRI_RE)?.[1]?.trim().toLowerCase() || 'medium',
-      status: block.match(STA_RE)?.[1]?.trim().toLowerCase() || 'new',
-      scope: block.match(SCO_RE)?.[1]?.trim().toLowerCase() || 'project-specific',
-    });
-  }
-  return entries;
+  return parseEntries(content).map(e => ({ ...e, scope: e.scope || 'project-specific' }));
 }
 
 // ─── Skills ───

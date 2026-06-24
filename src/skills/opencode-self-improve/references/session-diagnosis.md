@@ -123,22 +123,19 @@ if (give-up) → 全局审视 违反
 
 ---
 
-## 四、自动化脚本
+## 四、自动化诊断
 
-`scripts/diagnose.mjs` 覆盖 3.1-3.4 步：
+诊断由 `session-diagnose` agent 承担，调用 `session-query.mjs` 取数：
 
 ```bash
-# 快速摘要
-node scripts/diagnose.mjs --session-id "ses_xxx" --summary
-
-# 完整报告
-node scripts/diagnose.mjs --session-id "ses_xxx"
-
-# 指定数据库路径
-node scripts/diagnose.mjs --session-id "ses_xxx" --db "/path/to/opencode.db"
+# agent 内部调用（由 session-diagnose agent 自动执行，无需手动运行）
+node .opencode/skills/opencode-self-improve/scripts/session-query.mjs \
+  --session-id "ses_xxx" --mode full
 ```
 
-脚本输出 JSON，AI 负责解析并生成可读报告。
+输出结构化 JSON（meta + flow + steps + tool_calls），agent 按第三节步骤打标签、对照约束，直接输出可读诊断报告。
+
+手动诊断时，用 `task(subagent_type=session-diagnose)` 触发 agent，或直接运行 `session-query.mjs` 取数后人工分析。
 
 ---
 
@@ -180,5 +177,5 @@ node scripts/diagnose.mjs --session-id "ses_xxx" --db "/path/to/opencode.db"
 
 1. git commit 所有变更
 2. 更新 progress.md（已完成 / 待完成 / 阻塞项 / 决策记录）
-3. 更新 session-state.json（lastTopic + pendingDecisions）
+3. 更新 `.opencode/learnings/session-state.json`（lastTopic + pendingDecisions）
 4. 告知用户"上下文已满，建议开启新 session 恢复进度"

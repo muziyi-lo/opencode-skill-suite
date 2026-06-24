@@ -12,7 +12,7 @@ opencode-self-improve 是 OpenCode 的知识管理技能。自动记录会话中
 |------|------|
 | `/session-start` | 初始化当前工作区，检查上下文 |
 | `/session-learn` | 手动触发记录本次会话的 learnings |
-| `/session-diagnose` | 诊断历史会话思维链断裂点 |
+| `task(subagent_type=session-diagnose)` | 诊断历史会话思维链断裂点 |
 | `/session-end` | 结束会话，自动补记未记录的内容 |
 
 ## 常见问题
@@ -38,7 +38,7 @@ opencode-self-improve 是 OpenCode 的知识管理技能。自动记录会话中
 
 ### LEARNINGS.md 超过 25 条怎么办？
 
-超过 25 条时，旧的低优先级条目会自动归档到 `ARCHIVED_LEARNINGS.md`。跨项目知识和 opencode 自身知识永不归档。
+超过 25 条时，建议执行 `learnings.mjs archive --all` 手动归档 fixed/verified + ≥30 天的条目到 `ARCHIVED_LEARNINGS.md`。high/critical 优先级和 Recurrence≥2 的条目不会被归档。
 
 ### `session-state.json` 是做什么的？
 
