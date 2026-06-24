@@ -1,0 +1,27 @@
+{
+  "browser": {
+    "prefer": "edge",
+    "port": 9222,
+    "headless": false,
+    "browserPath": null,
+    "userDataDir": null,
+    "incognito": false,
+    "startupTimeout": 15000
+  },
+  "output": {
+    "screenshots": "./data/screenshots",
+    "downloads": "./data/downloads",
+    "collected": "./data/collected"
+  },
+  "timeouts": {
+    "connect": 3000,
+    "navigate": 30000,
+    "wait": 10000,
+    "click": 10000,
+    "fill": 10000
+  },
+  "reconnect": {
+    "maxAttempts": 5,
+    "baseDelay": 1000
+  }
+}

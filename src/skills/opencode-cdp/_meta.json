@@ -1,0 +1,27 @@
+{
+  "slug": "opencode-cdp",
+  "version": "2.0.1",
+  "name": "opencode-cdp",
+  "description": "零依赖 CDP 浏览器操控，直接操控 Edge / Chrome。提供 navigate / click / fill / getText / evaluate / screenshot / wait / connect 原子操作。Binary 写磁盘，AI 不代填密码。自包含可移植，即装即用。",
+  "tags": [
+    "browser",
+    "cdp",
+    "automation",
+    "testing"
+  ],
+  "aliases": [
+    "opencode-cdp",
+    "cdp"
+  ],
+  "excludeFiles": [
+    "config.default.json"
+  ],
+  "requires": {
+    "bash": true,
+    "network": true,
+    "edit": true,
+    "read": true
+  },
+  "publishedAt": 1781849719362,
+  "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp"
+}
