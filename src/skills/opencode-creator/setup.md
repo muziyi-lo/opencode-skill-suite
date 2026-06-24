@@ -56,7 +56,7 @@
 
 ### 校验脚本执行失败？
 
-`validate-skill.mjs` 需要 Node.js 环境。确认 `node --version` ≥ 18。脚本无外部依赖，仅用内置 `fs`/`path` 模块。
+`scripts/validate-skill.mjs` 需要 Node.js 环境。确认 `node --version` ≥ 18。脚本无外部依赖，仅用内置 `fs`/`path` 模块。
 
 ### 审查报告显示大量 META 错误？
 

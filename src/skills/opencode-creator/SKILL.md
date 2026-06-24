@@ -1,9 +1,9 @@
 ---
 name: opencode-creator
 slug: opencode-creator
-version: 2.5.1
+version: 2.5.3
 license: MIT
-description: 创建和审查技能/agent/AGENTS.md 设计质量，含结构设计、权限配置与安全检查。审查时先输出声明行确认范围。
+description: 创建和审查技能/agent/AGENTS.md 的设计质量与权限安全，审查前先输出声明行
 ---
 
 ## 何时使用
@@ -46,8 +46,6 @@ description: 创建和审查技能/agent/AGENTS.md 设计质量，含结构设�
 
 ## 相关技能
 
-- `opencode-command-manager` — 创建和审查 OpenCode 命令文件
-- `skill-tester` — 对已安装的 skill/agent 执行功能测试
 - `opencode-skill-packager` — 打包技能为 zip
 - `opencode-skill-installer` — 安装/查询/卸载技能
 
@@ -71,4 +69,4 @@ description: 创建和审查技能/agent/AGENTS.md 设计质量，含结构设�
 
 ## 反馈
 
-在 [opencode-skill-suite](https://cnb.cool/lbaiyu/opencode-skill-suite) 提交 Issue 或 PR。
+在 [opencode-skill-suite](https://cnb.cool/opencode-skill-suite) 提交 Issue 或 PR。

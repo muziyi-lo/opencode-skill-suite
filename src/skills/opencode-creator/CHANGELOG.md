@@ -1,5 +1,12 @@
 # Changelog — opencode-creator
 
+## v2.5.3 (2026-06-25)
+
+- **修复**: `_meta.json` 与 `SKILL.md` description 字段不一致 — 统一为"技能/agent/AGENTS.md 的设计质量与权限安全"
+- **修复**: `_meta.json` `publishedAt` 时间戳从 06-19 更新至 06-24，匹配 v2.5.2 实际发布日期
+- **清理**: `core/mode.md` 删除与 `SKILL.md` 重复的`## 何时使用`段落，仅保留模式辨别逻辑
+- **清理**: 移除已废弃的 `opencode-command-manager`、`skill-tester` 引用（旧框架残留，功能已被现有技能覆盖）— `SKILL.md` 相关技能表、`references/cross-skill-boundary.md`、`core/create.md` 步骤 9 同步清理
+
 ## v2.5.2 (2026-06-24)
 
 - **审查**: `references/checklists.md` 新增 `[标准]` 条目 — `description` 的 Trigger 是否覆盖所有预期路由场景？模拟用户自然语言请求，确认 description 中的触发条件能匹配，否则 AI 不会路由到本 agent。源自 session-diagnose Trigger 过窄导致 AI 不走子代理的教训
