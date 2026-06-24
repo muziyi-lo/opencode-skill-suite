@@ -24,8 +24,14 @@ function rule(id, severity, topic, name, check) {
   RULES.push({ id, severity, topic, name, check });
 }
 
-rule('STRUCT-001', 'error', 'structure', 'SKILL.md 存在',
-  dir => existsSync(join(dir, 'SKILL.md')) ? null : '缺失 SKILL.md');
+rule('STRUCT-001', 'error', 'structure', 'SKILL.md 存在且大写正确',
+  dir => {
+    const fp = join(dir, 'SKILL.md');
+    if (!existsSync(fp)) return '缺失 SKILL.md';
+    const actual = readdirSync(dir).find(f => f.toLowerCase() === 'skill.md');
+    if (actual && actual !== 'SKILL.md') return `文件名 "${actual}" 必须全大写为 SKILL.md（跨平台兼容）`;
+    return null;
+  });
 rule('STRUCT-002', 'error', 'structure', '_meta.json 存在',
   dir => existsSync(join(dir, '_meta.json')) ? null : '缺失 _meta.json');
 rule('STRUCT-003', 'warning', 'structure', 'scripts/ 存在（有外部依赖时必需）',
@@ -98,13 +104,24 @@ rule('FM-002', 'error', 'frontmatter', 'SKILL.md 含 name 字段',
     if (!fm) return null;
     return fm.name ? null : 'frontmatter 缺少 name';
   });
+rule('NAME-001', 'warning', 'frontmatter', 'name 符合上游格式 ^[a-z0-9]+(-[a-z0-9]+)*$，1-64 字符',
+  dir => {
+    const text = readFile(join(dir, 'SKILL.md'));
+    if (!text) return null;
+    const fm = parseFrontmatter(text);
+    if (!fm || !fm.name) return null;
+    const n = String(fm.name);
+    if (n.length > 64) return `name 长度 ${n.length} > 64 字符上限（上游规范）`;
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(n)) return `name "${n}" 不符上游格式（须 kebab-case 小写字母数字连字符）`;
+    return null;
+  });
 rule('FM-003', 'error', 'frontmatter', '[开发工作流] SKILL.md 含 slug 字段（packager/installer 要求）',
   dir => {
     const text = readFile(join(dir, 'SKILL.md'));
     if (!text) return null;
     const fm = parseFrontmatter(text);
     if (!fm) return null;
-    return fm.slug ? null : 'frontmatter 缺少 slug（packager 打包和 installer 安装需要）';
+    return fm.slug ? null : 'frontmatter 缺少 slug（packager 打包和 installer 安装需要；slug/version 是 creator 体系约定，非上游 opencode 标准字段）';
   });
 rule('FM-004', 'error', 'frontmatter', '[开发工作流] SKILL.md 含 version 字段（packager/installer 要求）',
   dir => {
@@ -112,7 +129,7 @@ rule('FM-004', 'error', 'frontmatter', '[开发工作流] SKILL.md 含 version �
     if (!text) return null;
     const fm = parseFrontmatter(text);
     if (!fm) return null;
-    return fm.version ? null : 'frontmatter 缺少 version（packager 打包和 installer 版本对比需要）';
+    return fm.version ? null : 'frontmatter 缺少 version（packager 打包和 installer 版本对比需要；slug/version 是 creator 体系约定，非上游 opencode 标准字段）';
   });
 rule('FM-005', 'warning', 'frontmatter', '[开发工作流] version 格式为 semver',
   dir => {
@@ -121,6 +138,15 @@ rule('FM-005', 'warning', 'frontmatter', '[开发工作流] version 格式为 se
     const fm = parseFrontmatter(text);
     if (!fm || !fm.version) return null;
     return /^\d+\.\d+\.\d+$/.test(fm.version) ? null : `version "${fm.version}" 不是 semver 格式 (x.y.z)`;
+  });
+rule('FM-006', 'info', 'frontmatter', '[V2] slash 字段控制是否注册为斜杠命令',
+  dir => {
+    const text = readFile(join(dir, 'SKILL.md'));
+    if (!text) return null;
+    const fm = parseFrontmatter(text);
+    if (!fm) return null;
+    if (fm.slash !== undefined) return `已声明 slash: ${fm.slash}（V2 技能将控制是否注册为斜杠命令）`;
+    return null; // optional, silent when absent
   });
 
 rule('META-001', 'error', 'meta', '[开发工作流] _meta.json 可解析（packager/installer 需要）',
@@ -223,11 +249,131 @@ rule('DESC-003', 'info', 'description', 'description 含行为约束（如适用
     if (!fm || !fm.description) return null;
     return null; // advisory only
   });
+rule('DESC-004', 'warning', 'description', 'description ≤1024 字符（上游硬上限）',
+  dir => {
+    const text = readFile(join(dir, 'SKILL.md'));
+    if (!text) return null;
+    const fm = parseFrontmatter(text);
+    if (!fm || !fm.description) return null;
+    const len = fm.description.length;
+    return len > 1024 ? `description ${len} 字符超过上游 1024 上限` : null;
+  });
 
 rule('PERM-001', 'info', 'permissions', '权限白名单是否最小',
   dir => null); // advisory, needs AI judgment
 rule('PERM-002', 'info', 'permissions', '只读 agent 是否 bash: deny',
   dir => null); // advisory
+
+// ---------- Content-vs-directory cross-reference ----------
+
+const SUBAGENT_RE = /subagent_type\s*=\s*["']([^"']+)["']/g;
+const BUILTIN_AGENTS = new Set(['general', 'explore']);
+
+rule('XREF-001', 'warning', 'cross-reference', '[审查] 引用的 agent 在 agents/ 下有对应文件',
+  dir => {
+    const agentDir = join(dir, 'agents');
+    const mdFiles = [];
+    function walk(d) {
+      try {
+        for (const f of readdirSync(d)) {
+          const fp = join(d, f);
+          if (statSync(fp).isDirectory()) walk(fp);
+          else if (f.endsWith('.md')) mdFiles.push(fp);
+        }
+      } catch { /* skip unreadable */ }
+    }
+    walk(dir);
+
+    const referenced = new Set();
+    for (const fp of mdFiles) {
+      const text = readFile(fp);
+      if (!text) continue;
+      let m;
+      SUBAGENT_RE.lastIndex = 0;
+      while ((m = SUBAGENT_RE.exec(text)) !== null) {
+        const name = m[1];
+        if (name.startsWith('<') && name.endsWith('>')) continue;
+        if (BUILTIN_AGENTS.has(name)) continue;
+        referenced.add(name);
+      }
+    }
+    if (referenced.size === 0) return null;
+
+    const existing = existsSync(agentDir) ? new Set(readdirSync(agentDir).map(f => f.replace(/\.md$/, ''))) : new Set();
+    const missing = [...referenced].filter(name => !existing.has(name));
+    if (missing.length === 0) return null;
+    return `内容引用 agents/: ${missing.join(', ')} 但 agents/ 下无对应 .md 文件（内置 agent: general, explore 除外）`;
+  });
+
+rule('XREF-002', 'warning', 'cross-reference', '[审查] 技能文本中引用非内置 agent 但未自带',
+  dir => {
+    const agentDir = join(dir, 'agents');
+    const AGENT_MENTION_RE = /[`'"]([a-z][a-z-]+)[`'"]\s*(?:agent|subagent|sub-agent)/gi;
+    const mdFiles = [];
+    function walk(d) {
+      try {
+        for (const f of readdirSync(d)) {
+          const fp = join(d, f);
+          if (statSync(fp).isDirectory()) walk(fp);
+          else if (f.endsWith('.md')) mdFiles.push(fp);
+        }
+      } catch { /* skip unreadable */ }
+    }
+    walk(dir);
+
+    const mentioned = new Set();
+    for (const fp of mdFiles) {
+      const text = readFile(fp);
+      if (!text) continue;
+      let m;
+      AGENT_MENTION_RE.lastIndex = 0;
+      while ((m = AGENT_MENTION_RE.exec(text)) !== null) {
+        const name = m[1].toLowerCase();
+        if (BUILTIN_AGENTS.has(name)) continue;
+        if (name.startsWith('<') && name.endsWith('>')) continue;
+        mentioned.add(name);
+      }
+    }
+    if (mentioned.size === 0) return null;
+
+    const existing = existsSync(agentDir) ? new Set(readdirSync(agentDir).map(f => f.replace(/\.md$/, ''))) : new Set();
+    const missing = [...mentioned].filter(name => !existing.has(name));
+    if (missing.length === 0) return null;
+    return `文本提及非内置 agent: ${missing.join(', ')} 但 agents/ 下无对应文件。若需引用非本技能 agent，须在 _meta.json requires 中声明`;
+  });
+
+const SKILL_MENTION_RE = /[`'"](opencode-[a-z][a-z-]+)[`'"]/gi;
+
+rule('XREF-003', 'info', 'cross-reference', '[审查] 文本引用其他技能但未声明外部依赖',
+  dir => {
+    const skillName = basename(dir);
+    const mdFiles = [];
+    function walk(d) {
+      try {
+        for (const f of readdirSync(d)) {
+          const fp = join(d, f);
+          if (statSync(fp).isDirectory()) walk(fp);
+          else if (f.endsWith('.md')) mdFiles.push(fp);
+        }
+      } catch { /* skip unreadable */ }
+    }
+    walk(dir);
+
+    const mentioned = new Set();
+    for (const fp of mdFiles) {
+      const text = readFile(fp);
+      if (!text) continue;
+      let m;
+      SKILL_MENTION_RE.lastIndex = 0;
+      while ((m = SKILL_MENTION_RE.exec(text)) !== null) {
+        const name = m[1];
+        if (name === skillName) continue;
+        mentioned.add(name);
+      }
+    }
+    if (mentioned.size === 0) return null;
+    return `文本引用其他技能: ${[...mentioned].join(', ')}。若这些技能是运行时依赖，须在 _meta.json requires 中声明`;
+  });
 
 function validate(skillDir) {
   const resolved = resolve(skillDir);

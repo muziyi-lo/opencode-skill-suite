@@ -38,7 +38,7 @@
 4. 添加必要辅助文件（setup.md / CHANGELOG.md / commands/ / scripts/ / references/）。**每个技能必须维护 `CHANGELOG.md`**，记录版本变更历史——每次修改技能文件后同步更新，作为发布稳定性判断依据。如需斜杠命令，创建 `commands/`（见 `references/patterns.md` §模式5）。若脚本有 npm 依赖，在 `scripts/` 下创建 `package.json` 声明依赖列表，供 installer 步骤 ⑪ 自动识别安装。**所有测试/临时文件输出到 `.opencode/.tmp/`**，不使用系统临时目录（`$env:TEMP` / `/tmp`），避免权限弹窗和残留
 5. 运行 `scripts/validate-skill.mjs` 自动化校验，修复 error 和 warning 级别问题（**不手动数任何东西、不做脚本已经做的事，脚本输出直接当依据**）
 6. 核对 `references/checklists.md` 确保质量（只看脚本覆盖不到的设计、安全类条目）
-7. **判断是否注册** — 创建的项目工具链/自身增强技能 → **注册到 `opencode.json`** 设为 `"allow"`；为外部构建的技能（浏览器自动化、第三方集成）→ **不注册**，避免污染主环境
+7. **无需注册** — 见 `references/checklists.md`「本技能是项目工具链/自身增强，还是为外部构建？」条目。`.opencode/skills/` 下的技能由运行时自动发现，默认 `*:*:allow` 已覆盖所有权限，**无需显式写入 `opencode.json`**。仅在需禁用某技能时添加 `deny` 条目
 8. **主动触发审查** — 完成创建后询问用户是否对新技能执行审查。用户同意则转入审查模式（§3），拒绝则结束
 9. **引导下一步** — 审查完成后，根据技能所处的生命周期阶段引导用户使用对应技能：打包分发 → `opencode-skill-packager`；安装部署 → `opencode-skill-installer`；运行时测试 → `skill-tester`
 

@@ -27,6 +27,11 @@
 | **示例暴露真实敏感数据** | 常见陷阱/示例/注释中写死真实用户名、路径、API key，FreeFileSync 同步到多设备或个人发布时泄漏 | 一律用 `<用户名>`、`<path>`、`<api-key>` 占位符替代；审查时 grep 全仓库确认无残留 |
 | **插件提醒无频率限制** | `tool.execute.after` 每次工具调用都追加提醒，AI 被刷屏干扰甚至忽略 | 设置 `MIN_INTERVAL_MS`（如 60s）防刷，受限的工作流只保持一个激活提醒 |
 | **tool.execute.before 阻断过宽** | if 条件匹配太泛（如 `args.filePath.includes("secret")`），正常路径也拦截 | 条件应精确匹配（用 `endsWith`、`startsWith`、正则而非 `includes`）|
-| **编辑前未读文件** | 假定内存中的文件结构正确，不读当前文件直接编辑——内存与实际文件不同步 | 修改文件前必读一次最新内容。与"文档参照"约束区别：后者侧重参照外部文档规范，前者侧重编辑目标文件本身 |
+| **临时文件用系统 temp** | 脚本用 `os.tmpdir()` / `$TEMP` 写临时文件，触发 `external_directory` 弹窗 | 一律用项目自有 `.opencode/.tmp/`，无跨目录风险 |
+| **编辑前未读文件** | 假定内存中的文件结构正确，不读当前文件直接编辑——内存与实际文件不同步 | 修改文件前必读一次最新内容。与"文档参照"约束区别：前者侧重参照外部文档规范，前者侧重编辑目标文件本身 |
+| **文档引用文件写裸名** | 命令/文档中引用数据文件或脚本只写裸名（如 `session-state.json`），不写相对路径前缀，AI 从项目根找不到 | 一律写完整相对路径 `.opencode/<category>/<file>`，创建侧和读取侧路径保持一致 |
 | **subagent 声明 `write: allow`** | Write 工具的权限键是 `edit`，不是 `write`。声明 `write: allow` 不启用任何工具；同时设 `edit: deny` 则 Write 工具被禁用 | 需要写入能力时声明 `edit: allow`。Write/Edit/Patch 统一由 `edit` 键控制（`permission/index.ts:215-224`）。`permission` 直接控制工具出现，不是单纯开关 |
 | **改技能不更新 CHANGELOG** | 只改了 SKILL.md/scripts 就结束，CHANGELOG 和版本号都没动，后续无法追踪变更历史 | 每次修改技能文件后同步更新 CHANGELOG.md + 版本号（`_meta.json` + SKILL.md frontmatter） |
+| **损坏的测试文件留在源目录** | 测试文件已损坏或过时，但未删除或标记，新人看到以为项目质量有问题 | 发布前清理无效测试文件；若有意保留则加注释或放 `.opencode/.tmp/` |
+| **创建特定类型技能的经验未沉淀** | 创建 chartkit（图表生成）这类特殊技能后，其特有教训（如 CSV 格式多样性、auto_recommend 时序、JSON 编码）未回写到 creator 共同陷阱 | 创建非常规技能后，将特有陷阱合并到 creator common-traps.md 中供后续参照 |
+| **依赖不在采样文件列表中的辅助文件** | 技能加载时 `skill` tool 只列出最多 10 个辅助文件。若关键脚本或参考文件排在第 11+，AI 无法通过文件列表发现 | SKILL.md 正文中显式引用关键辅助文件的路径（如 `scripts/my-script.mjs`）。或将最关键文件放在目录根以减少命名排序竞争 |

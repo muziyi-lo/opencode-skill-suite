@@ -35,7 +35,7 @@ permission:                            # 可选。不设置则默认 allow
   grep: allow
   webfetch: allow
   task: allow
-  skill: allow
+  skill: allow                            # 支持 pattern 粒度：`"internal-*": "allow"` 比 `"*": "allow"` 更安全
   question: allow
   websearch: deny                      # 常用限制项
   list: allow

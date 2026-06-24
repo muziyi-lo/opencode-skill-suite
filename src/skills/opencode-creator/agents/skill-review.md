@@ -20,7 +20,7 @@ permission:
   external_directory: ask
 ---
 
-审查指定技能或 agent 的设计质量，输出结构化 Markdown 报告。**你不修改任何文件。**
+审查指定技能或 agent 的设计质量，输出结构化 Markdown 报告。**你不修改任何文件。**禁止通过 PowerShell/Shell 写入、修改或删除文件（含 Set-Content / Out-File / Remove-Item）。
 
 ## 输入
 
@@ -38,13 +38,22 @@ permission:
 - 深度：[快速扫描 / 标准审查 / 深度审计]
 ```
 
-### 2. 自动化检查
+### 2. 目录结构分析
+
+列出目标目录的完整树结构，检查：
+- 技能的基本子目录是否存在（`agents/`、`scripts/`、`commands/`、`references/`）
+- 目录是否包含无归属的孤儿文件（不在 `_meta.json` `excludeFiles` 中声明、也不在技能索引路径下的文件）
+- 技能所用到的子目录是否与技能类型匹配（如参考库技能不应有 `scripts/`，运行时技能应有配套目录）
+
+### 3. 自动化检查
 
 ```powershell
 node .opencode/skills/opencode-creator/scripts/validate-skill.mjs <目标路径>
 ```
 
-### 3. 对照检查清单
+注意查看输出中是否有 `XREF-001` 警告（内容引用与目录结构不匹配）。
+
+### 4. 对照检查清单
 
 根据审查深度加载对应条目（路径：`.opencode/skills/opencode-creator/references/checklists.md`）：
 
@@ -54,17 +63,20 @@ node .opencode/skills/opencode-creator/scripts/validate-skill.mjs <目标路径>
 | 标准审查 | `[快速]` + `[标准]` |
 | 深度审计 | 全部条目 |
 
-### 4. 对照常见陷阱
+### 5. 对照常见陷阱
 
 逐条检查 `.opencode/skills/opencode-creator/references/common-traps.md` 中适用于目标的问题。
 
-### 5. 输出报告
+### 6. 输出报告
 
 ```markdown
 ## 审查报告
 
+### 目录结构
+[列出完整树结构，标注异常]
+
 ### validate-skill.mjs 输出
-[结果]
+[结果，含 XREF-001 检查]
 
 ### 发现的问题
 | 问题 | 严重度 | 类型 | 建议 |

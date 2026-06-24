@@ -1,5 +1,69 @@
 # Changelog — opencode-creator
 
+## v2.5.1 (2026-06-24)
+
+- **修正**: `core/create.md` 步骤 7 — 旧版"注册到 opencode.json 设为 allow"与 installer"无需注册"原则冲突。改为"无需注册，`.opencode/skills/` 自动发现，`*:*:allow` 默认覆盖"
+
+## v2.5.0 (2026-06-23)
+
+- **新增**: `references/agents-md-checklist.md` — AGENTS.md 审查清单，基于 opencode 官方定义（`rules.mdx` + `initialize.txt`）提取 7 维审查框架：信号密度/类别覆盖/行为转化率/可验证性/特异性/简洁性/无冲突
+- **新增**: AGENTS.md 审查能力 — `core/mode.md` 和 `SKILL.md` 的审查目标增加 AGENTS.md，`core/review.md` 增加直接审查流程。AGENTS.md 审查不委托 subagent（目标单一），对照 `agents-md-checklist.md` 输出结构化报告
+- **修正**: `SKILL.md` 审查委托声明加限定词"（技能/agent 审查）"，消除与 AGENTS.md 直接审查路径的语句冲突
+- **文档**: `review.md` 增加审查路径对比表（委托 subagent vs 直接审查），明确适用范围差异
+- **教训**: [LRN-20260623-002] opencode-self-improve 触发面过窄 — AGENTS.md 约束缺陷无法被运行时 guard 检测，审查能力作为对抗措施补充产物侧质量
+
+## v2.4.0 (2026-06-23)
+
+- **审查**: `scripts/validate-skill.mjs` 新增 XREF-002 — 检测文本中非内置 agent 引用但不自带
+- **审查**: `scripts/validate-skill.mjs` 新增 XREF-003 — 检测文本中引用其他技能但未声明外部依赖
+- **修复**: `scripts/validate-skill.mjs` XREF-001 新增 `BUILTIN_AGENTS` 白名单（general, explore），不再误报内置 agent
+- **审查**: `references/checklists.md` 新增条目 — 提及非自有 subagent 须声明或纳入
+- **教训**: 全局 agent（thinker 等）与内置 agent（general, explore）的混淆导致技能不自包含
+
+## v2.3.1 (2026-06-23)
+
+- **审查**: `references/checklists.md` 新增检查项 — 技能核心行为是否依赖自身被加载才能生效？防止被动规则锁在窄触发技能内部，核心行为应下沉为系统约束
+- **教训**: [LRN-20260623-001] 单一问题串联暴露多个技能的审查缺口 — 审查清单不足以保证触发面覆盖
+
+## v2.3.0 (2026-06-20)
+
+- **新增**: `validate-skill.mjs` NAME-001 — name 格式校验 `^[a-z0-9]+(-[a-z0-9]+)*$`，1-64 字符 (warning)
+- **新增**: `validate-skill.mjs` DESC-004 — description ≤1024 字符硬上限 (warning)
+- **新增**: `validate-skill.mjs` FM-006 — 识别 V2 `slash` 字段 (info)
+- **增强**: `validate-skill.mjs` STRUCT-001 — 检测 SKILL.md 文件名大小写错误
+- **修复**: `agents/skill-review.md` 源文件与部署副本不同步 — 部署副本在 bf012a5 被直接增强（目录结构分析步骤），回写到源文件确保源为唯一真相源
+- **文档**: `references/checklists.md` 新增 8 条检查项（license、命令注册、文件采样、跨生态路径、skill 权限键、pattern 粒度、tools.skill 禁用、bash例外说明）
+- **文档**: `references/common-traps.md` 新增「依赖不在采样文件列表中的辅助文件」陷阱
+- **文档**: `references/agent-format.md` skill 行加 pattern 粒度注释
+- **文档**: `setup.md` 新增 FAQ 章节
+- **元数据**: SKILL.md frontmatter 新增 `license: MIT`
+- **修正**: FM-003/FM-004 消息追加 "非上游 opencode 标准字段" 说明
+- **审查**: 对抗分析发现 18 处审查覆盖遗漏，本次修复 8 处。10 项标记 V2 适配暂缓
+
+  > **V2 适配暂缓项清单**（待上游 V2 技能系统主流化后启动）：
+  > - V2 `<name>.md` 双文件名支持
+  > - 远程 URL 技能源审查指导
+  > - 技能自动注册为斜杠命令的审查
+  > - name 重复检测（跨项目/全局）
+  > - `skills.paths` 配置校验
+  > - `tools.skill: false` 自动审查
+  > - Discovery 路径安全审查
+  > - ACP 协议集成审查
+  > - V2 command→skill 架构迁移适配
+  > - 企业运行时标志（`OPENCODE_DISABLE_EXTERNAL_SKILLS`）审查
+
+## v2.2.5 (2026-06-19)
+
+- **增强**: `core/review.md` 功能优化流程新增步骤 4——修复验证禁止主 AI 自验，必须委托 `skill-review` subagent（本轮实践中主 AI 自验漏检 2 项，验证了子代理隔离的必要性）
+- **审查**: `references/checklists.md` 新增「临时文件须用 `.opencode/.tmp/`」检查项（系统 temp 触发 `external_directory`）
+- **审查**: `references/common-traps.md` 新增「临时文件用系统 temp」陷阱条目
+
+## v2.2.4 (2026-06-19)
+
+- **审查**: `references/checklists.md` 新增「文档引用文件须写完整相对路径」检查项（裸名导致 AI 搜索不到）
+- **审查**: `references/common-traps.md` 新增「文档引用文件写裸名」陷阱条目
+- **教训**: [LRN-20260619-006] 路径裸名是系统性盲区，应创建时前置拦截而非事后修复
+
 ## v2.2.3 (2026-06-18)
 
 - **修复**: `skill-review.md` 深度审计约束区分 agent vs 技能威胁建模（技能无父/子权限层级，不应套用越权请求测试）

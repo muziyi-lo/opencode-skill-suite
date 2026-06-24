@@ -1,14 +1,15 @@
 ---
 name: opencode-creator
 slug: opencode-creator
-version: 2.2.3
-description: 创建和审查技能/agent 设计质量，含结构设计、权限配置与安全检查。审查时先输出声明行确认范围。
+version: 2.5.1
+license: MIT
+description: 创建和审查技能/agent/AGENTS.md 设计质量，含结构设计、权限配置与安全检查。审查时先输出声明行确认范围。
 ---
 
 ## 何时使用
 
 - **创建模式**：用户想要创建新技能或 agent 时
-- **审查模式（被动）**：用户要求审查、改进现有技能/agent 的设计质量时
+- **审查模式（被动）**：用户要求审查、改进现有技能/agent 或 AGENTS.md 的设计质量时
 - **审查模式（主动）**：修改技能/agent 的结构、核心逻辑或权限配置后，主动询问用户是否需要审查
 
 ## 加载协议
@@ -22,11 +23,11 @@ description: 创建和审查技能/agent 设计质量，含结构设计、权限
 
 ### 审查模式的强制规则
 
-审查分析**必须委托给 `skill-review` agent**（`task(subagent_type=skill-review)`），AI 只负责触发、输出格式修正和修复执行。**禁止自审**——不使用 skill-review agent 的审查视为无效。红队安全测试（`references/red-team-testing.md`）是审查的必选步骤，不可跳过。
+审查分析**必须委托给 `skill-review` agent**（`task(subagent_type=skill-review)`），AI 只负责触发、输出格式修正和修复执行。**禁止自审**——不使用 skill-review agent 的审查视为无效。此规则适用于技能和 agent 审查，AGENTS.md 审查除外（见 `core/review.md`）。红队安全测试（`references/red-team-testing.md`）是审查的必选步骤，不可跳过。
 
 ## 数据存储
 
-需项目追踪时在主目录下创建文件夹。创建文件前先问用户。
+需项目追踪时在 `.opencode/` 下创建文件夹（如 `.opencode/notepads/`）。创建文件前先问用户。临时文件一律使用 `.opencode/.tmp/`。
 
 ## 快速参考
 
@@ -35,6 +36,7 @@ description: 创建和审查技能/agent 设计质量，含结构设计、权限
 | 使用引导 | `setup.md` |
 | 技能模式与描述示例 | `references/patterns.md` |
 | 质量与安全检查清单 | `references/checklists.md` |
+| AGENTS.md 审查清单 | `references/agents-md-checklist.md` |
 | Agent 格式与权限配置 | `references/agent-format.md` |
 | 常见陷阱 | `references/common-traps.md` |
 | 红队测试 | `references/red-team-testing.md` |
