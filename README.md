@@ -2,46 +2,33 @@
 
 自用 OpenCode 技能集。
 
-## 工作流
+## 理念
 
-```
-┌─ 创建 ──────────────────────┐
-│ opencode-creator             │  ← 创建/审查技能和 agent
-│ scaffold                     │  ← 初始化项目骨架
-└──────────────────────────────┘
-         ↓
-┌─ 构建 ──────────────────────┐
-│ opencode-cdp                 │  ← 浏览器自动化
-│ chartkit                     │  ← 图表生成
-│ doc-writer                   │  ← 文档写作
-│ doc-importer                 │  ← 内容采集
-│ doc-to-deck                  │  ← 演示文稿
-│ skill-translator             │  ← 中英互译
-│ orchestration-patterns       │  ← 子代理编排
-└──────────────────────────────┘
-         ↓
-┌─ 发布/部署 ──────────────────┐
-│ opencode-skill-packager       │  ← 打包为 zip
-│ opencode-skill-installer      │  ← 安装/升级/卸载
-└──────────────────────────────┘
-         ↓
-┌─ 运维 ──────────────────────┐
-│ opencode-self-improve        │  ← 知识管理 + 记忆系统
-│ opencode-notifications       │  ← TUI 通知面板
-└──────────────────────────────┘
-```
+技能不是写完就完的。它们经历完整的生命周期，且使用中产生的经验需要被记住。
 
-## 记忆系统
+### 技能生命周期管理
 
-`opencode-self-improve` 是核心知识管理技能，提供：
+三技能管道覆盖从创建到退役全过程：
 
-- **LEARNINGS.md** — 结构化经验记录，含 Pattern-Key 去重、优先级标注、Scope 分类
-- **session-state.json** — 会话状态持久化（checkpoint 恢复、pendingDecisions、taskCalls 追踪）
-- **session-brief.mjs** — 会话启动时一次性读取结构化简报（知识/技能/代理/命令/约束）
-- **learnings.mjs** — CLI 工具，支持 recall/add/archive/report 操作
-- **归档机制** — fixed 且 ≥30 天的条目自动移入 ARCHIVED_LEARNINGS.md
+| 阶段 | 技能 | 职能 |
+|------|------|------|
+| **创建** | opencode-creator | 按模板生成技能结构、编写规则、TDD 验证；审查已有技能的设计质量 |
+| **打包** | opencode-skill-packager | 将技能目录打包为可分发 zip，含版本校验 |
+| **部署** | opencode-skill-installer | 安装/升级/降级/卸载；版本对比、防回退、sync 模式避免共享目录残留 |
 
-工作流：`session-start` 加载简报 → 对话中主动记录发现 → `session-end` 补记遗漏、检查完整性、保存状态。
+每个技能在管道中经历从"未经验证"（0.1.0）到"稳定发布"的版本演进，审查发现的问题反馈回 creator 迭代。
+
+### 记忆持久化
+
+`opencode-self-improve` 确保 AI 不重复踩坑：
+
+- **LEARNINGS.md** — 结构化经验记录，Pattern-Key 去重、优先级标注、Scope 分类
+- **session-state.json** — 检查点恢复 + 待定决策 + task 调用追踪
+- **session-brief.mjs** — 启动时一次性加载结构化简报，替代逐文件读取
+- **learnings.mjs** — CLI：recall / add / archive / report
+- **归档机制** — fixed + 30 天后自动移入 ARCHIVED_LEARNINGS.md
+
+流程：`session-start` 加载简报 + 召回记忆 → 对话中主动记录 → `session-end` 补记校验 + 保存状态。
 
 ## 技能
 
