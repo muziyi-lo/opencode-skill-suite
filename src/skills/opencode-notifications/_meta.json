@@ -1,0 +1,9 @@
+{
+  "slug": "opencode-notifications",
+  "version": "0.1.1",
+  "name": "opencode-notifications",
+  "description": "TUI 右侧通知面板 — 实时显示会话完成/错误/待处理事件。需安装 TUI 插件，非纯文本技能。",
+  "tags": ["tui", "notification", "panel", "plugin"],
+  "excludeFiles": [],
+  "requires": ["@opentui/solid"]
+}
