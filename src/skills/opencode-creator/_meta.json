@@ -1,7 +1,7 @@
 {
   "ownerId": "kn73vp5rarc3b14rc7wjcw8f8580t5d1",
   "slug": "opencode-creator",
-  "version": "2.5.3",
+  "version": "2.6.0",
   "publishedAt": 1782259200000,
   "name": "opencode-creator",
   "description": "创建和审查技能/agent/AGENTS.md 的设计质量与权限安全，审查前先输出声明行确认范围。",
