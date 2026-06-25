@@ -145,8 +145,7 @@ export function copySkillToTarget(sourcePath, targetBase, skillName, force = fal
 }
 
 // ─── 部署命令文件 ────────────────────────────────────────────────
-export function deployCommandFiles(sourceCommandsDir, scope, force = false) {
-  const cmdFiles = fs.readdirSync(sourceCommandsDir).filter(f => f.endsWith('.md'));
+export function deployCommandFiles(source, scope, force = false) {
   const cmdTarget = scope === 'project'
     ? op('.opencode/commands')
     : path.join(getHomeDir(), '.config', 'opencode', 'commands');
@@ -155,15 +154,23 @@ export function deployCommandFiles(sourceCommandsDir, scope, force = false) {
     fs.mkdirSync(cmdTarget, { recursive: true });
   }
 
+  const stat = fs.statSync(source, { throwIfNoEntry: false });
+  if (!stat) return { deployed: [], conflicts: [], error: 'source not found' };
+
+  const entries = stat.isFile()
+    ? (source.endsWith('.md') ? [path.basename(source)] : [])
+    : fs.readdirSync(source).filter(f => f.endsWith('.md'));
+
+  const sourceDir = stat.isFile() ? path.dirname(source) : source;
   const conflicts = [];
-  for (const file of cmdFiles) {
+  for (const file of entries) {
     const dest = path.join(cmdTarget, file);
     if (fs.existsSync(dest)) {
       if (!force) { conflicts.push(file); continue; }
     }
-    fs.copyFileSync(path.join(sourceCommandsDir, file), dest);
+    fs.copyFileSync(path.join(sourceDir, file), dest);
   }
-  return { deployed: force ? cmdFiles : cmdFiles.filter(f => !conflicts.includes(f)), conflicts };
+  return { deployed: entries.filter(f => !conflicts.includes(f)), conflicts };
 }
 
 // ─── 部署插件文件 ────────────────────────────────────────────────
@@ -371,7 +378,7 @@ export function getInstalledSkills(scope) {
   });
 }
 
-// ─── 清理 permissions 中已不存在的技能条目 ───────────────────────
+// ─── 清理配置中已不存在的技能条目 ───────────────────────
 export function cleanStaleConfigEntries(scope) {
   const cfgPath = scope === 'project'
     ? op('.opencode/opencode.json')
@@ -383,22 +390,39 @@ export function cleanStaleConfigEntries(scope) {
   try { cfg = readConfigSafe(cfgPath); }
   catch { return []; }
 
-  const permissions = cfg.permissions;
-  if (!Array.isArray(permissions) || permissions.length === 0) return [];
-
-  const installed = getInstalledSkills(scope);
   const removed = [];
 
-  const filtered = permissions.filter(r => {
-    if (r.action !== 'skill') return true;
-    if (installed.includes(r.resource)) return true;
-    removed.push(r.resource);
-    return false;
-  });
+  // 旧格式 cfg.skills{} 整段冗余 —— opencode 自动发现技能，无需在配置中注册
+  if (cfg.skills && typeof cfg.skills === 'object' && !Array.isArray(cfg.skills)) {
+    const names = Object.keys(cfg.skills);
+    removed.push(`skills{} (${names.length} 条目: ${names.join(', ')})`);
+    delete cfg.skills;
+  }
+
+  // 旧格式 cfg.permission.skill{} 整段冗余
+  if (cfg.permission?.skill && typeof cfg.permission.skill === 'object') {
+    const names = Object.keys(cfg.permission.skill);
+    removed.push(`permission.skill{} (${names.length} 条目: ${names.join(', ')})`);
+    delete cfg.permission.skill;
+    if (Object.keys(cfg.permission).length === 0) delete cfg.permission;
+  }
+
+  // 新格式: cfg.permissions[] 数组仅清除指向已卸载技能的条目
+  if (Array.isArray(cfg.permissions)) {
+    const installed = getInstalledSkills(scope);
+    const filtered = cfg.permissions.filter(r => {
+      if (r.action !== 'skill') return true;
+      if (installed.includes(r.resource)) return true;
+      removed.push(`permissions:${r.resource}`);
+      return false;
+    });
+    if (filtered.length !== cfg.permissions.length) {
+      cfg.permissions = filtered;
+      if (cfg.permissions.length === 0) delete cfg.permissions;
+    }
+  }
 
   if (removed.length > 0) {
-    cfg.permissions = filtered;
-    if (cfg.permissions.length === 0) delete cfg.permissions;
     fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf-8');
   }
 
@@ -495,8 +519,8 @@ export function verifyInstall(skillName, scope) {
 
   // _meta.json 可读
   const metaPath = path.join(base, '_meta.json');
-  const metaOk = !fs.existsSync(metaPath) || !!getSkillVersion(metaPath);
-  checks.push({ name: '_meta.json 可读', pass: metaOk, actual: metaOk ? 'OK' : '解析失败' });
+  const metaOk = fs.existsSync(metaPath) && !!getSkillVersion(metaPath);
+  checks.push({ name: '_meta.json 可读', pass: metaOk, actual: metaOk ? 'OK' : (fs.existsSync(metaPath) ? '解析失败' : '缺失') });
 
   // 技能目录完整（SKILL.md + 关键文件存在，默认 *:*:allow 已覆盖，无需检查权限配置）
 
@@ -549,10 +573,12 @@ export function extractZip(zipPath, destDir) {
   fs.mkdirSync(destDir, { recursive: true });
   const isWin = process.platform === 'win32';
 
+  const escapePS = (s) => s.replace(/'/g, "''");
+
   const tools = isWin
     ? [
         // Win: powershell Expand-Archive 最通用（-NoProfile 跳过执行策略检查）
-        { cmd: 'powershell', args: ['-ExecutionPolicy', 'Bypass', '-NoProfile', '-Command', `Expand-Archive -Path '${zipPath}' -DestinationPath '${destDir}' -Force`] },
+        { cmd: 'powershell', args: ['-ExecutionPolicy', 'Bypass', '-NoProfile', '-Command', `Expand-Archive -Path '${escapePS(zipPath)}' -DestinationPath '${escapePS(destDir)}' -Force`] },
         // 回退 7z
         { cmd: '7z', args: ['x', zipPath, `-o${destDir}`, '-y'] },
       ]
@@ -565,6 +591,8 @@ export function extractZip(zipPath, destDir) {
 
   for (const tool of tools) {
     try {
+      if (fs.existsSync(destDir)) fs.rmSync(destDir, { recursive: true, force: true });
+      fs.mkdirSync(destDir, { recursive: true });
       const r = spawnSync(tool.cmd, tool.args, { stdio: 'pipe', timeout: 300000 });
       if (r.status === 0) return;
     } catch {
