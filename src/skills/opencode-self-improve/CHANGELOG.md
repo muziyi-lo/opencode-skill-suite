@@ -1,5 +1,10 @@
 # Changelog — opencode-self-improve
 
+## v3.7.5 (2026-06-25)
+
+- **增强**: `SKILL.md`「何时使用」拓宽 — 遇到与项目配置/构建/部署/工具链/踩坑经验相关的问题时主动召回
+- **新增**: `SKILL.md`「如何召回」节 — 说明 `learnings.mjs recall --task` 用法（`--task`/`--brief`/`--pattern-key`），填补"记忆系统存在但 AI 不知如何召回"的缺口
+
 ## v3.7.4 (2026-06-25)
 
 - **同步**: `commands/session-start.md` 部署副本 → 源文件（AGENTS.md 瘦身后简化为 2 步，之前仅改了部署副本未同步回源）

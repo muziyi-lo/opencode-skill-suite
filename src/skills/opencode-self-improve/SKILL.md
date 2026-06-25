@@ -1,7 +1,7 @@
 ---
 name: opencode-self-improve
 slug: opencode-self-improve
-version: 3.7.4
+version: 3.7.5
 description: "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含主动召回"
 ---
 
@@ -11,7 +11,7 @@ description: "知识管理技能，session 命令驱动，内建去重/分类/�
 
 ## 何时使用
 
-用户说"优化自省技能"或需要查阅记录格式/Pattern-Key 设计/知识流转规则。用户表达"记住""记录下来""注意""以后注意""这个是个坑""学到了"等记录意图时
+用户说"优化自省技能"或需要查阅记录格式/Pattern-Key 设计/知识流转规则。用户表达"记住""记录下来""注意""以后注意""这个是个坑""学到了"等记录意图时。遇到与项目配置/构建/部署/工具链/踩坑经验相关的问题时主动召回
 
 ## 触发即记
 
@@ -29,6 +29,21 @@ node .opencode/skills/opencode-self-improve/scripts/learnings.mjs add --json '{"
 必填字段：`title`（标题）、`patternKey`（去重键）、`scope`（project-specific/cross-project/opencode-self）、`summary`（一行摘要）。`relatedFiles` 用逗号分隔的字符串传多个路径，非 JSON 数组。详情与模板见 `references/templates.md`。
 
 自动触发场景：用户纠正·出错·学到新知识·找到更优做法，以及由 self-improve-reminder plugin 自动触发。
+
+## 如何召回
+
+处理与项目配置/构建/部署/工具链/踩坑经验相关的问题前，先搜索相关经验：
+
+```bash
+node .opencode/skills/opencode-self-improve/scripts/learnings.mjs recall --task "<问题描述>" --brief
+```
+
+参数说明：
+- `--task` 接受自然语言描述，脚本自动匹配 Pattern-Key 和全文
+- `--brief` 只输出标题和摘要，避免上下文膨胀
+- 去掉 `--brief` 可看完整细节
+
+也可按 Pattern-Key 搜索：`node .opencode/skills/opencode-self-improve/scripts/learnings.mjs recall --task "xxx" --brief`
 
 ## 核心约束
 

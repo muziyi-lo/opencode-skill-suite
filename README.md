@@ -47,3 +47,13 @@
 | orchestration-patterns | 主代理编排子代理工作模式库 |
 | scaffold | 初始化/配置/部署项目骨架 |
 | skill-translator | 中英互译 |
+
+## 命令
+
+| 命令 | 来源 | 说明 |
+|------|------|------|
+| `confirm` | 独立 | 门禁协议——用户确认前 AI 禁止执行，只输出复述 |
+| `init` | 独立 | 创建或更新 AGENTS.md，含调查步骤、提取规则、写作规则 |
+| `session-start` | self-improve | 初始化工作区，恢复 checkpoint |
+| `session-learn` | self-improve | 记录 learning 到 LEARNINGS.md |
+| `session-end` | self-improve | 结束会话，补记 learnings，保存状态 |

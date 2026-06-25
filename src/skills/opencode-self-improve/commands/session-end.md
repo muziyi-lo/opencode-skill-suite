@@ -15,7 +15,7 @@ description: 结束会话，回顾补记 learnings，保存状态，git commit
     ```bash
      node .opencode/skills/opencode-self-improve/scripts/maintain-learnings.mjs
     ```
-    如审计发现 Scope 缺失或 ID 重复，先修复再继续。如有 `status=fixed + >30 天` 归档候选条目，执行 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs archive --all --dry-run` 预览，确认后执行 `archive --all` 归档。
+     如审计发现 Scope 缺失或 ID 重复，先修复再继续。如有 handled=covered 归档候选条目，执行 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs archive --by-handled covered --dry-run` 预览，确认后执行 `archive --by-handled covered` 归档。
 4. 创建/更新 `.opencode/learnings/session-state.json`，保存当前会话摘要：
     ```json
     {

@@ -25,5 +25,5 @@ description: 记录 learning 到 LEARNINGS.md，含去重/Scope/晋升/归档
 3. 查看脚本输出确认新增/更新结果。如需查看晋升建议（Recurrence≥2 或 Priority=high 的条目建议写入对应文档）或归档检查，执行 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs report`：
     - **晋升**：将摘要/解决方案写入对应 skill/SKILL.md 常见陷阱表、agent .md 或命令 .md
     - **自动化预防**：Recurrence≥3 的条目设计 lint/guard/test 从机制上拦截
-    - **归档检查**：执行 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs archive --all --dry-run` 预览归档候选。确认后执行 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs archive --all` 将 status=fixed/verified 且 ≥30 天的条目移入 ARCHIVED_LEARNINGS.md
+    - **归档检查**：执行 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs archive --by-handled covered --dry-run` 预览归档候选。确认后执行 `node .opencode/skills/opencode-self-improve/scripts/learnings.mjs archive --by-handled covered` 将 handled=covered 的条目移入 ARCHIVED_LEARNINGS.md
 4. 汇报写入结果与晋升/归档建议（如有）
