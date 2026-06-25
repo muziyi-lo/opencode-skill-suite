@@ -1,5 +1,14 @@
 # Changelog — opencode-skill-installer
 
+## v3.0.3 (2026-06-25)
+
+- **安全**: `extractZip` PowerShell 命令注入修复—zipPath 单引号转义（`escapePS`），消除命令逃逸风险（🔴 审查发现）
+- **修复**: `deployCommandFiles` 单文件模式加 `.md` 扩展名校验，非 `.md` 文件不部署（🟠 审查发现）
+- **修复**: `verifyInstall` `_meta.json` 缺失时判 pass → 必须存在且可读（🟡 审查发现）
+- **修复**: `extractZip` 重试前清理目标目录，防止部分解压污染（🟡 审查发现）
+- **元数据**: `_meta.json` 补 `requires: ["read"]`；SKILL.md frontmatter 补 `license: MIT`，同步 v3.0.3（🟡 审查发现）
+- **文档**: §0 命令列表精简为速览+指引到 quickref.md，减少重复维护（🟠 审查发现）
+
 ## v3.0.2 (2026-06-24)
 
 - **修复**: `syncDeployedFiles` 源目录不存在时静默返回空 → 加 stderr `[WARN]` 输出路径，AI 立即感知路径错误

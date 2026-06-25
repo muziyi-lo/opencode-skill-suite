@@ -1,8 +1,9 @@
 ---
 name: opencode-skill-installer
 slug: opencode-skill-installer
-version: 3.0.2
+version: 3.0.3
 description: 安装/升级/降级/卸载 AI 技能，支持版本对比和项目/全局路径。关键步骤用户确认后执行。
+license: MIT
 ---
 
 ## 何时使用
@@ -12,14 +13,13 @@ description: 安装/升级/降级/卸载 AI 技能，支持版本对比和项目
 ## 核心规则
 
 ### 0. 命令快速参照
-所有脚本操作都有专用 CLI 入口，**不要读 `install.mjs` 源码找命令**。完整列表在 `references/quickref.md`，关键命令（**CWD 始终为目标项目根目录**，`<installer>` 替换为 `.opencode/skills/opencode-skill-installer`；自举安装时用 `--target <path>` 覆盖目标项目根目录）：
+所有脚本操作都有专用 CLI 入口，**不要读 `install.mjs` 源码找命令**。完整列表和参数说明在 `references/quickref.md`。通用格式（**CWD 始终为目标项目根目录**，`<installer>` 替换为 `.opencode/skills/opencode-skill-installer`；自举安装时用 `--target <path>` 覆盖目标项目根目录）：
+
 ```bash
-node <installer>/scripts/install.mjs copy-skill --source <p> --name <n> [--scope <s>] [--target <project>]
-node <installer>/scripts/install.mjs update-config --name <n> [--scope <s>] [--target <project>]
-node <installer>/scripts/install.mjs deploy-commands --source <p> [--scope <s>] [--force] [--target <project>]
-node <installer>/scripts/install.mjs deploy-plugins --source <p> [--force] [--target <project>]
-node <installer>/scripts/install.mjs clean-stale [--scope <s>] [--target <project>]
+node <installer>/scripts/install.mjs <命令> [参数...] [--target <path>]
 ```
+
+关键命令速览：`copy-skill`、`update-config`、`deploy-commands`、`deploy-plugins`、`clean-stale`、`verify-integrity`、`verify-install`。详见 `references/quickref.md`。
 
 ### 0a. 外来包风险提示
 
