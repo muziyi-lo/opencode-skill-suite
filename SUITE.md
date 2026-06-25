@@ -1,46 +1,58 @@
 # OpenCode Skill Suite
 
-版本：1.2.0
-描述：OpenCode 技能生命周期管理工具链——覆盖创建、打包、安装、测试、运行五个环节。
+版本：2.0.0
+描述：OpenCode 技能生命周期管理工具链——覆盖创建、打包、安装、运行、知识管理五个环节。
 
 ## 组成
 
-### Skills（10）
+### Skills（13）
 
-| 技能 | 版本 | 用途 |
-|------|------|------|
-| [agent-task-switcher](src/skills/agent-task-switcher/SKILL.md) | 2.0.0 | 动态发现 agent 类型并推荐最适匹配 |
-| [logging](src/skills/logging/SKILL.md) | 1.1.0 | 统一跨项目日志策略 |
-| [opencode-command-manager](src/skills/opencode-command-manager/SKILL.md) | 1.4.0 | 创建、审查和优化自定义命令，支持脚本包装 |
-| [opencode-creator](src/skills/opencode-creator/SKILL.md) | 1.5.0 | 创建高质量 skill 和 agent |
-| [opencode-skill-installer](src/skills/opencode-skill-installer/SKILL.md) | 2.3.0 | 从 zip 安装/卸载技能，自动处理配套 agent |
-| [opencode-skill-packager](src/skills/opencode-skill-packager/SKILL.md) | 1.2.0 | 将 skill 目录打包为 zip 发布包 |
-| [project-manager](src/skills/project-manager/SKILL.md) | 1.0.0 | 扫描、列出和管理多项目工作空间 |
-| [scaffold](src/skills/scaffold/SKILL.md) | 2.0.0 | 为新项目搭建完整 opencode 骨架 |
-| [skill-tdd-creator](src/skills/skill-tdd-creator/SKILL.md) | 1.1.0 | 以 TDD 方式创建和迭代 skill |
-| [skill-tester](src/skills/skill-tester/SKILL.md) | 2.0.0 | skill + agent 结构化测试入口 |
+| 技能 | 用途 |
+|------|------|
+| [chartkit](src/skills/chartkit/SKILL.md) | 从预设模板生成论文级图表 |
+| [doc-importer](src/skills/doc-importer/SKILL.md) | 从网页/PDF/API/剪贴板采集内容 |
+| [doc-to-deck](src/skills/doc-to-deck/SKILL.md) | 文档转 HTML 演示页 + 配音台本 |
+| [doc-writer](src/skills/doc-writer/SKILL.md) | 技术文档写作——问答/调查/合成/计划书四种模式 |
+| [opencode-cdp](src/skills/opencode-cdp/SKILL.md) | 零依赖 CDP 浏览器操控，直连 Edge/Chrome |
+| [opencode-creator](src/skills/opencode-creator/SKILL.md) | 创建和审查技能/agent/AGENTS.md 的设计质量与权限安全 |
+| [opencode-notifications](src/skills/opencode-notifications/SKILL.md) | TUI 通知面板——实时显示会话完成/错误/待处理事件 |
+| [opencode-self-improve](src/skills/opencode-self-improve/SKILL.md) | 知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级 |
+| [opencode-skill-installer](src/skills/opencode-skill-installer/SKILL.md) | 安装/升级/降级/卸载 AI 技能，支持版本对比和项目/全局路径 |
+| [opencode-skill-packager](src/skills/opencode-skill-packager/SKILL.md) | 将 skill 目录打包为 zip 发布包，含验证 |
+| [orchestration-patterns](src/skills/orchestration-patterns/SKILL.md) | 主代理编排子代理的并行/串行工作模式库 |
+| [scaffold](src/skills/scaffold/SKILL.md) | 初始化、配置和部署 OpenCode 项目骨架 |
+| [skill-translator](src/skills/skill-translator/SKILL.md) | 中英互译技能，保持规则力度不变 |
 
-### Agents（1）
+### Agents（8）
 
 | Agent | 用途 |
 |-------|------|
-| [skill-tester](src/agents/skill-tester.md) | 纯净上下文执行测试（temperature=0.0，只读权限） |
+| [architect](src/agents/architect.md) | 架构分析与改造方案设计，输出结构化方案不直接实施 |
+| [asset-scanner](src/agents/asset-scanner.md) | 统计项目资产指标，输出 Markdown 报告 |
+| [decision](src/agents/decision.md) | Agent 选择框架，委托优先原则 |
+| [session-diagnose](src/agents/session-diagnose.md) | 查询和分析历史会话，输出结构化报告 |
+| [skill-review](src/agents/skill-review.md) | 审查技能/agent 的设计质量、权限配置与安全检查 |
+| [thinker](src/agents/thinker.md) | 深度检索多来源+交叉推理输出分析报告 |
+| [trace-evaluation](src/agents/trace-evaluation.md) | 按 TRACE 五维框架评估技能质量 |
+| [vision](src/agents/vision.md) | 分析图片内容，支持元素定位和 UI 实现推理 |
 
 ## 工具链关系
 
 ```
-opencode-creator ──→ skill-tdd-creator ──→ opencode-skill-packager
-                                                      │
-                                                      ↓
-                                              opencode-skill-installer
-                                                      │
-                                                ┌─────┴─────┐
-                                                ↓           ↓
-                                        skill-tester    scaffold
-                                                │
-                                        ┌───────┴───────┐
-                                        ↓               ↓
-                                agent-task-switcher   logging
+opencode-creator ──→ opencode-skill-packager ──→ opencode-skill-installer
+       │                        │                        │
+       ↓                        ↓                        ↓
+  skill-review            packager.json            scaffold
+       │
+       ↓
+  trace-evaluation
+       │
+       ↓
+  opencode-self-improve ──→ skill-translator
+       │
+  orchestration-patterns ──→ opencode-cdp
+       │
+  doc-writer / doc-to-deck / chartkit / doc-importer
 ```
 
 ## 目录结构
@@ -48,28 +60,20 @@ opencode-creator ──→ skill-tdd-creator ──→ opencode-skill-packager
 ```
 opencode-skill-suite/
 ├── SUITE.md           # 套件清单
-├── src/               # 源文件（单一事实来源）
-│   ├── skills/        #   skill 目录
-│   └── agents/        #   agent 文件
-├── tests/             # 测试用例与方案
-└── scripts/           # 工具脚本
-    └── deploy-to-runtime.ps1
+├── src/               # 源文件（同步自 .opencode/skills/ 和 .opencode/agents/）
+│   ├── skills/        #   skill 目录（13 个）
+│   └── agents/        #   agent 文件（8 个）
+├── README.md
+└── .gitignore
 ```
 
-## 部署到运行时
+## 开发工作流
 
-`src/` 是源文件（git 跟踪），`.opencode/skills/` 和 `.opencode/agents/` 是运行时安装（gitignore）。修改源文件后，运行部署脚本同步：
+所有技能和 agent 在 `.opencode/skills/` 和 `.opencode/agents/` 中开发，通过 `scripts/sync-skill.ps1` 同步到 `opencode-skill-suite/src/` 发布。
 
-```powershell
-pwsh opencode-skill-suite/scripts/deploy-to-runtime.ps1
+```
+.opencode/skills/  ──→  opencode-skill-suite/src/skills/
+.opencode/agents/  ──→  opencode-skill-suite/src/agents/
 ```
 
-单个 skill 也可通过 opencode-skill-installer 从 zip 包安装。
 
-## 版本历史
-
-| 版本 | 日期 | 说明 |
-|------|------|------|
-| 1.2.0 | 2026-05-13 | opencode-command-manager 升级至 1.4.0，新增优化模式 + 脚本包装 |
-| 1.1.0 | 2026-05-13 | 新增 project-manager skill，8 skills + 1 agent |
-| 1.0.0 | 2026-05-13 | 初始发布，7 skills + 1 agent |
