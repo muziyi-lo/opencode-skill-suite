@@ -113,7 +113,41 @@ skill/
 - 命令步骤必须引用脚本，不做手动机械操作
 - `validate-skill.mjs` 的 CMD-001/CMD-002 自动校验命令完整性
 
-## 模式6：插件（`.opencode/plugins/*.ts`）
+## 模式6：斜杠命令文件格式
+
+命令文件位于 `.opencode/command/<name>.md` 或 `.opencode/commands/<name>.md`。
+
+```markdown
+---
+description: 部署项目到生产环境
+agent: build
+model: anthropic/claude-sonnet-4-6
+---
+
+执行以下步骤：
+1. 运行 `npm run build`
+2. 部署到服务器：$ARGUMENTS
+3. 验证部署状态
+```
+
+### 命令 frontmatter
+
+| 字段 | 必需 | 说明 |
+|------|------|------|
+| `description` | 否 | 简短描述 |
+| `agent` | 否 | 指定执行 agent |
+| `model` | 否 | 指定执行模型 |
+| `variant` | 否 | 模型变体 |
+| `subtask` | 否 | 子任务模式 |
+
+### 参数替换
+
+- `$ARGUMENTS` — 用户输入的全部内容（命令名之后的所有文本）
+- `$1`, `$2`, ... — 按空格分割的各个位置参数
+
+> 命令文件正文即为 `template`（执行的 prompt），**不要在 frontmatter 中额外写 `template` 字段。**
+
+## 模式7：插件（`.opencode/plugins/*.ts`）
 
 通过 `@opencode-ai/plugin` 包注册 hook 或自定义工具的插件。
 
@@ -125,10 +159,45 @@ skill/
 
 **关键要素：**
 - 使用 `import { type Plugin } from "@opencode-ai/plugin"` 导出 `Plugin` 工厂
-- 可用 Hook：`tool.execute.before/after`、`permission.ask`、`tool.definition`、`chat.message`、`chat.params`、`command.execute.before`、`tool`（注册自定义工具）
+- 插件是**函数**（返回 `Hooks` 对象），不是普通对象字面量
 - 插件文件自动从 `.opencode/plugins/*.ts` 加载（无需注册到 `opencode.json`）
 - `tool.execute.before` 中 `throw Error` 即阻断工具调用
 - `tool.execute.after` 可修改 `output.data` 追加提醒/日志
+
+### 完整 Hook 表面
+
+| Hook | 签名 | 说明 |
+|------|------|------|
+| `event(input)` | `(input: any) => void` | 每个总线事件 |
+| `config(cfg)` | `(cfg: any) => void` | 初始化时收到合并后的配置，可 mutate |
+| `chat.message(input)` | `(input: any) => void` | 消息层面 |
+| `chat.params(input)` | `(input: any) => void` | 请求参数 |
+| `chat.headers(input)` | `(input: any) => void` | 请求头 |
+| `tool.execute.before(input, output)` | `(input: any, output: any) => void` | 工具执行前，可修改 output.args |
+| `tool.execute.after(input, output)` | `(input: any, output: any) => void` | 工具执行后 |
+| `tool.definition(input)` | `(input: any) => void` | 工具定义阶段 |
+| `command.execute.before(input)` | `(input: any) => void` | 命令执行前 |
+| `shell.env(input)` | `(input: any) => void` | 环境变量 |
+| `permission.ask(input)` | `(input: any) => void` | 权限询问 |
+| `experimental.chat.messages.transform(input)` | `(input: any) => void` | 消息转换 |
+| `experimental.chat.system.transform(input)` | `(input: any) => void` | 系统提示转换 |
+| `experimental.session.compacting(input)` | `(input: any) => void` | 会话压缩 |
+| `experimental.compaction.autocontinue(input)` | `(input: any) => void` | 自动继续 |
+| `experimental.text.complete(input)` | `(input: any) => void` | 补全 |
+
+### 特殊对象类型返回值
+
+除了 hook 回调，还可返回以下**对象类型**：
+
+```ts
+return {
+  tool: {
+    my_custom_tool: { ... }   // 注册自定义工具
+  },
+  auth: { ... },              // 认证配置
+  provider: { ... }           // 提供者配置
+}
+```
 
 **典型用途：**
 - 安全门禁（拦截对敏感文件的读取）

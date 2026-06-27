@@ -18,6 +18,43 @@
 - 需要**温度控制**（如调试 agent 用低温提高确定性）
 - 用途单一明确，无需辅助文件
 
+## 两种定义方式
+
+### 文件形式（推荐）
+
+`.opencode/agent/<name>.md` 或 `.opencode/agents/<name>.md`：
+
+```markdown
+---
+description: 一句话描述能力
+mode: subagent
+model: deepseek/deepseek-v4-flash
+permission:
+  edit: deny
+  bash: ask
+---
+
+You are a strict PR reviewer. Focus on...
+```
+
+文件正文自动成为 agent 的 `prompt`。**不要在 frontmatter 中同时写 `prompt:`。**
+
+### Inline 形式（在 opencode.json 中）
+
+```json
+{
+  "agent": {
+    "my-reviewer": {
+      "description": "Reviews PRs for style violations.",
+      "mode": "subagent",
+      "model": "anthropic/claude-sonnet-4-6",
+      "permission": { "edit": "deny", "bash": "ask" },
+      "prompt": "You are a strict PR reviewer..."
+    }
+  }
+}
+```
+
 ## Frontmatter 字段说明
 
 ```yaml
@@ -26,7 +63,13 @@ description: 一句话描述能力            # 必需。task 工具中 subagent
 mode: subagent                         # 必需。subagent / primary / all。注：mode 由 frontmatter 显式设置决定，不设则不会被识别。primary 须在 opencode.json 中声明才生效
 model: deepseek/deepseek-v4-flash      # 可选。默认继承主会话模型
 temperature: 0.2                       # 可选。0-2，默认继承主会话
+top_p: 0.9                             # 可选。0-1，默认继承主会话
 color: success                         # 可选。控制 UI 染色提示
+hidden: true                           # 可选。从 agent 选择器隐藏
+disable: true                          # 可选。禁用内置 agent
+steps: 5                               # 可选。限制最大思考步数
+variant: string                        # 可选。模型变体
+options: {}                            # 可选。额外选项传递给运行时
 permission:                            # 可选。不设置则默认 allow
   read: allow
   edit: allow                           # Write/Edit/Patch 统一由此键控制
@@ -46,6 +89,22 @@ permission:                            # 可选。不设置则默认 allow
 ---
 ```
 
+> 所有允许的 top-level frontmatter 字段：`name, model, variant, description, mode, hidden, color, steps, options, permission, disable, temperature, top_p`。**未知字段自动路由到 `options`。**
+>
+> `name` 仅对文件形式有效（用于查找匹配），inline 形式的 key 即为 name。
+
+### 禁用内置 agent
+
+```json
+{ "agent": { "build": { "disable": true } } }
+```
+
+或文件 frontmatter：`disable: true`
+
+`default_agent` 必须指向一个非 hidden、mode 为 primary 的 agent。
+
+## 权限
+
 ### 权限值
 
 | 值 | 含义 |
@@ -53,6 +112,53 @@ permission:                            # 可选。不设置则默认 allow
 | `allow` | 允许使用 |
 | `deny`  | 禁止使用 |
 | `ask`   | 每次使用前询问用户 |
+
+### 值形式
+
+| 形式 | 示例 | 含义 |
+|------|------|------|
+| **顶级字符串简写** | `permission: "allow"` | 允许全部（极少用） |
+| **单工具简写** | `"edit": "deny"` | 等价于 `{ "edit": { "*": "deny" } }` |
+| **pattern 对象** | `"bash": { "git *": "allow", "rm *": "deny", "*": "ask" }` | 按 glob pattern 匹配 |
+
+**⚠️ `permission: "allow"` 顶层简写 = 允许全部**，比默认设置宽得多。仅当你非常确定时使用。
+
+### 合并规则
+
+- **per-agent 权限覆盖顶层权限**：`agent.my-agent.permission` 中的键会替换同名的顶层键，未覆盖的键继承顶层值
+- **pattern 对象内，插入顺序决定优先级**：opencode 取**最后匹配**的规则。先写 broad 规则，后写 narrow 规则
+
+```json
+"permission": {
+  "bash": {
+    "git *": "allow",    // broad 规则放前
+    "rm *": "deny",      // narrow 规则放后，最后匹配
+    "*": "ask"           // 兜底
+  }
+}
+```
+
+### 已知权限键
+
+| 键 | 接受 pattern 对象？ | 说明 |
+|----|-------------------|------|
+| `read` | ✅ | 读取文件 |
+| `edit` | ✅ | Write / Edit / Patch 统一控制 |
+| `glob` | ✅ | 文件搜索 |
+| `grep` | ✅ | 内容搜索 |
+| `list` | ✅ | 列出目录 |
+| `bash` | ✅ | 执行系统命令 |
+| `task` | ✅ | 委托子代理 |
+| `external_directory` | ✅ | 项目外路径（含 glob） |
+| `skill` | ✅ | skill 工具 |
+| `question` | ❌ 仅 flat | 向用户提问 |
+| `todowrite` | ❌ 仅 flat | todo 管理 |
+| `webfetch` | ❌ 仅 flat | 抓取 URL |
+| `websearch` | ❌ 仅 flat | 搜索网络 |
+| `doom_loop` | ❌ 仅 flat | 防循环 |
+| `lsp` | ✅ | LSP 工具 |
+
+> **仅 flat** 的键不接受 pattern 对象，只能写 `"allow"` / `"ask"` / `"deny"`。
 
 ### subagent 权限机制
 

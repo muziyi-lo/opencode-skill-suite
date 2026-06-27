@@ -1,9 +1,9 @@
 ---
 name: opencode-creator
 slug: opencode-creator
-version: 2.5.3
+version: 2.6.1
 license: MIT
-description: 创建和审查技能/agent/AGENTS.md 的设计质量与权限安全，审查前先输出声明行
+description: 创建和审查技能/agent/AGENTS.md 的设计质量与权限安全，审查前先输出声明行确认范围。
 ---
 
 ## 何时使用

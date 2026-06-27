@@ -1,5 +1,12 @@
 # Changelog — opencode-creator
 
+## v2.6.1 (2026-06-27)
+
+- **同步**: `references/agent-format.md` 补充 inline agent 定义、完整 frontmatter 字段（variant/hidden/steps/disable/top_p/options）、permission 合并规则（per-agent 覆盖 + 最后匹配胜出）、已知权限键 flat-only 标注、`permission: "allow"` 顶级简写
+- **同步**: `references/patterns.md` 新增命令文件格式章节（frontmatter 字段 + `$ARGUMENTS`/`$1`/`$2` 替换）、插件 Hook 表从 6 扩展到 17 个 + 对象类型返回值（tool/auth/provider）
+- **修复**: `_meta.json` v2.6.0 与 `SKILL.md` v2.5.3 版本不一致 —— 统一为 v2.6.1
+- **修复**: `SKILL.md` description 字段缺"确认范围"，与 `_meta.json` 对齐
+
 ## v2.6.0 (2026-06-25)
 
 - **新增**: `references/command-template.md` — 六层命令模板设计框架（角色声明/防注入/状态边界/约束规则/适用边界/执行闭环），从 `/confirm` 命令迭代中提炼的通用骨架
