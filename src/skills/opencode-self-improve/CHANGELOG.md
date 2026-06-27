@@ -1,5 +1,15 @@
 # Changelog — opencode-self-improve
 
+## v3.7.6 (2026-06-27)
+
+- **清理**: `session-state.json` 移除 `checkpoint` 和 `unfinishedTasks` 字段——设计冗余，与 `pendingDecisions` 重叠，三年从未被实际使用
+- **优化**: `commands/session-start.md` 输出从 ASCII 边框改为 markdown 列表，节省启动 tokens
+- **修复**: `commands/session-end.md`·`session-learn.md` 部署副本 `--all` 旧归档方式 → `--by-handled covered`（源文件已更新但副本未同步）
+- **修复**: `references/templates.md`·`setup.md` 归档说明同步为 `--by-handled covered`
+- **修复**: `scripts/learnings.mjs` `--help` 残留 `--all` 文本 → `--by-handled`
+- **修复**: `references/session-diagnosis.md` 状态模板补全 `activeLearnings` + `taskCalls` 字段
+- **同步**: `.opencode/commands/session-start.md` 部署副本补全"记忆召回"独立语句
+
 ## v3.7.5 (2026-06-25)
 
 - **增强**: `SKILL.md`「何时使用」拓宽 — 遇到与项目配置/构建/部署/工具链/踩坑经验相关的问题时主动召回

@@ -32,9 +32,7 @@ description: 结束会话，回顾补记 learnings，保存状态，git commit
           "timestamp": "ISO-8601"
         }
       ],
-      "usedSkills": ["本次使用到的技能名"],
-      "unfinishedTasks": ["未完成的任务"],
-      "checkpoint": ""  // 保留现有 checkpoint（读取当前 session-state.json 中的值原样写入），不清除。仅当用户明确要求"清除 checkpoint"时置 null
+      "usedSkills": ["本次使用到的技能名"]
     }
     ```
     `taskCalls` 上限 100 条，超出时按 FIFO 淘汰最旧记录。

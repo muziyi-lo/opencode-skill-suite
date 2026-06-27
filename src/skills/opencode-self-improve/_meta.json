@@ -1,8 +1,8 @@
 {
   "ownerId": "kn7a4249ckhw6m3gfq7hspvk9s82jsbp",
   "slug": "opencode-self-improve",
-  "version": "3.7.5",
-  "publishedAt": 1781849711132,
+  "version": "3.7.6",
+  "publishedAt": 1781830800000,
   "name": "opencode-self-improve",
   "description": "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含主动召回",
   "tags": [

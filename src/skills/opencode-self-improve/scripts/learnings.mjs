@@ -564,7 +564,7 @@ async function main() {
   node ... delete --key <Pattern-Key>      ← 按 Pattern-Key 删除
   node ... delete --help                   ← 查看用法
   node ... archive --id <LRN-ID>           ← 按 ID 归档
-  node ... archive --all [--yes]            ← 归档所有候选条目
+  node ... archive --by-handled <status> [--yes]  ← 按 handled 状态归档（如 covered）
   node ... report                          ← 晋升 + 归档报告
 
 JSON 字段（每个条目）:

@@ -38,7 +38,7 @@ opencode-self-improve 是 OpenCode 的知识管理技能。自动记录会话中
 
 ### LEARNINGS.md 超过 25 条怎么办？
 
-超过 25 条时，建议执行 `learnings.mjs archive --all` 手动归档 fixed/verified + ≥30 天的条目到 `ARCHIVED_LEARNINGS.md`。high/critical 优先级和 Recurrence≥2 的条目不会被归档。
+超过 25 条时，建议执行 `learnings.mjs archive --by-handled covered` 手动归档 handled=covered 的条目到 `ARCHIVED_LEARNINGS.md`。high/critical 优先级和 Recurrence≥2 的条目不会被归档。
 
 ### `session-state.json` 是做什么的？
 

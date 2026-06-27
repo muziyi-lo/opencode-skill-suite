@@ -1,7 +1,7 @@
 ---
 name: opencode-self-improve
 slug: opencode-self-improve
-version: 3.7.5
+version: 3.7.6
 description: "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含主动召回"
 ---
 

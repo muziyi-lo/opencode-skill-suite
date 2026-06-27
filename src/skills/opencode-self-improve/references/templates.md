@@ -46,9 +46,9 @@
 
 | Scope | 含义 | 计入 25 条限额 | 可归档 |
 |-------|------|---------------|--------|
-| `project-specific` | 仅限当前项目的技术踩坑 | ✅ 是 | ✅ fixed/verified + ≥30 天 |
-| `cross-project` | 多项目协作/通用纪律 | ❌ 否 | ✅ fixed/verified + ≥30 天 |
-| `opencode-self` | OpenCode 自身机制改进 | ❌ 否 | ✅ fixed/verified + ≥30 天 |
+| `project-specific` | 仅限当前项目的技术踩坑 | ✅ 是 | ✅ handled=covered |
+| `cross-project` | 多项目协作/通用纪律 | ❌ 否 | ✅ handled=covered |
+| `opencode-self` | OpenCode 自身机制改进 | ❌ 否 | ✅ handled=covered |
 
 判断标准：仅影响当前技术栈 → project-specific；跨项目协作纪律/通用模式 → cross-project；自省系统/扩展/模板改进 → opencode-self。
 
@@ -74,12 +74,12 @@
 | Recurrence ≥ 2 或 Priority=high | 晋升。路由见下方案说明 |
 | Priority=critical | 立即晋升，同时保留 LEARNINGS.md 条目 |
 | Recurrence ≥ 3 | 晋升 + 触发**自动化预防**（加 lint 规则/guard/测试） |
-| project-specific 超 25 条，或 Status=fixed + >30 天（任意 Scope） | 归档到 ARCHIVED_LEARNINGS.md |
+| project-specific 超 25 条，或 handled=covered（任意 Scope） | 归档到 ARCHIVED_LEARNINGS.md |
 
 同一 Pattern-Key 的条目在晋升后仍保留在 LEARNINGS.md 中，直到被归档驱逐。Priority=high/critical 或 Recurrence≥2 的条目跳过归档（无论 Scope）。
 - project-specific 超 25 条时触发批量归档检查
-- 任意 Scope 的 fixed/verified 条目 ≥30 天后纳入归档候选
-- 归档执行 `learnings.mjs archive --all`，不自动触发
+- 任意 Scope 的 handled=covered 条目纳入归档候选
+- 归档执行 `learnings.mjs archive --by-handled covered`，不自动触发
 
 ### 记忆层级管理
 

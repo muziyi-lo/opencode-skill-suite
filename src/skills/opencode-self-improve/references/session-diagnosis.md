@@ -177,5 +177,5 @@ node .opencode/skills/opencode-self-improve/scripts/session-query.mjs \
 
 1. git commit 所有变更
 2. 更新 progress.md（已完成 / 待完成 / 阻塞项 / 决策记录）
-3. 更新 `.opencode/learnings/session-state.json`（lastTopic + pendingDecisions）
+3. 更新 `.opencode/learnings/session-state.json`（lastTopic + pendingDecisions + activeLearnings + taskCalls）
 4. 告知用户"上下文已满，建议开启新 session 恢复进度"
