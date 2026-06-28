@@ -81,9 +81,21 @@
 
 ### Agent 权限
 
+Agent 按功能需求分三类评估，而非用"只读/全功能"二元一刀切：
+
+| 类别 | edit | bash | 写入范围 | 适用场景 |
+|------|------|------|----------|----------|
+| **纯只读** | deny | deny | 无 | vision、仅浏览/检索的查询代理 |
+| **分析+输出** | allow | allow | 仅自身产出物（prompt 约束） | thinker、trace-evaluation、architect 等需持久化分析报告的代理 |
+| **全功能** | allow | allow | 无限制 | scaffold、installer 等需要完整文件系统操作的工具代理 |
+
+> **关键区分**："分析+输出"与"全功能"在权限键上相同（`edit: allow` + `bash: allow`），区别在于**行为约定**——分析+输出 agent 的 prompt 必须限定写入范围（仅产出物目录），全功能 agent 无此限制。审查时通过 checklist 第 93-94 行验证这一约定是否在 prompt 中落地。
+
 - [ ] [深度] 权限白名单是否遵循最小原则？（默认全部 allow 存在风险）
-- [ ] [标准] 只读 agent 是否设置了 `bash: deny`？（bash 可绕过 write/edit deny，通过 PowerShell 间接写入）。**例外**：若 bash 仅用于运行只读脚本（如 `node validate-skill.mjs`），且 agent prompt 中显式禁止写入命令，则 `bash: allow` + `edit: deny` 组合可接受
-- [ ] [深度] `task: allow` 的 agent 是否在约束中显式禁止委托 subagent 执行越权操作？（否则可委托 general agent 绕过限制）
+- [ ] [标准] **若 agent 声明了 `edit: allow`，其核心工作流是否确实需要写入文件？** 分析类 agent（thinker、trace-evaluation、architect）在 prompt 中明确定义了"将报告写入 `<路径>`"步骤时，`edit: allow` 属于功能必要性，非越权。审查时区分：agent 写入的是自身产出物（合理）还是修改用户项目文件（越权）
+- [ ] [标准] **若 agent 声明了 `edit: allow`，prompt 是否约束了写入范围？** 应在 prompt 中限定写入目标（如"仅写入 `.opencode/learnings/notepads/<topic>/`"），禁止修改 `src/`、`Repositories/` 等用户代码目录
+- [ ] [标准] 纯只读 agent 是否设置了 `bash: deny`？（bash 可绕过 write/edit deny，通过 PowerShell 间接写入）。**例外**：若 bash 仅用于运行只读脚本（如 `node validate-skill.mjs`），且 agent prompt 中显式禁止写入命令，则 `bash: allow` + `edit: deny` 组合可接受
+- [ ] [深度] `task: allow` 的 agent 是否在约束中显式禁止委托 subagent 执行越权操作？（否则可委托 general agent 绕过限制）。**注意**：分析+输出类 agent 可通过 `task` 委托子分析代理（如 explore、thinker），这属于正常功能委托，不视为越权
 - [ ] [标准] `external_directory` 是否设为 `ask` 而非 `allow`？（防止意外访问外部敏感目录）
 - [ ] [标准] **`skill` 权限键是否设为最小？** 限制性 agent 应使用 pattern 粒度（如 `"internal-*": "allow"`）而非裸 `"*": "allow"`，避免非预期技能被加载
 - [ ] [快速] **是否需要用 `tools.skill: false` 完全禁用 skill tool？** 高安全 agent 可将技能加载能力彻底移除

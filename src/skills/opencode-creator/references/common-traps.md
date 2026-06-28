@@ -8,8 +8,8 @@
 | 内联模板 | 使 SKILL.md 臃肿 | 单独文件 |
 | 模糊的"观察"指令 | 会被标记为可疑 | 明确具体的观察数据 |
 | 未声明就创建文件 | 安全风险 | 添加数据存储部分 |
-| bash 绕过只读 | `bash: allow` 可绕过 `write/edit: deny`（通过 PowerShell Set-Content/Out-File/Remove-Item 间接写入） | 只读 agent 必须设 `bash: deny` |
-| task 委托绕过 | `task: allow` 可委托 `general` agent（有 bash）执行命令和写操作 | 约束中显式禁止 task 用于越权操作，仅限 wikivault 知识库查询 |
+| bash 绕过只读 | `bash: allow` 可绕过 `write/edit: deny`（通过 PowerShell Set-Content/Out-File/Remove-Item 间接写入） | **纯只读** agent 必须设 `bash: deny`（例外：若 bash 仅运行只读脚本且 prompt 中禁止写入命令，可接受 `bash: allow` + `edit: deny`，见 `checklists.md` §Agent 权限 例外条款）。**分析+输出** agent（需持久化报告）可用 `bash: allow` + prompt 中禁止写文件类命令（Set-Content/Out-File/Remove-Item）的约束模式 |
+| task 委托绕过 | `task: allow` 可委托 `general` agent（有 bash+edit 全权限）执行命令和写操作 | 约束中显式禁止 task 用于越权操作。纯只读 agent 委托只读分析代理（如 explore、vision）属于正常功能委托，不视为越权。分析+输出 agent 委托子分析代理（如 explore、thinker）同样合法。**不要**用委托 general 替代自身的编辑能力——委托全权限代理比直接给自身 scoped write 更危险。审查依据见 `checklists.md` §Agent 权限 第 96 行 |
 | **description 不含关键约束** | description 是 available_agents 中唯一可见内容，子代理仅凭此决定行为 | 在 description 末尾加入关键行为约束（如"首次响应必须输出模式声明"） |
 | **不重启就测试** | agent `.md` 修改后不会在当前 session 生效，测试始终失败 | 改 agent 后告知用户重启 opencode |
 | **规则藏在描述后面** | 模型优先执行用户请求而非 prompt 体中的规则 | 编号的强制规则放在 prompt 顶部，描述性内容放后面 |

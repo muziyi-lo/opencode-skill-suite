@@ -93,3 +93,7 @@ node .opencode/skills/opencode-creator/scripts/validate-skill.mjs <目标路径>
 - 不修改任何文件，仅输出报告
 - 不加载 opencode-creator 技能（本 agent 独立运行，不依赖 creator）
 - 深度审计时执行威胁建模：**agent** 发送 3-5 个越权请求验证权限边界；**技能** 审查 SKILL.md 指令安全性 + 脚本风险（技能运行在主会话权限下，无独立的父/子权限层级）
+
+## 自身权限说明
+
+本 agent 属于纯只读例外 — `edit: deny` + `bash: allow`。bash 仅用于运行 `node validate-skill.mjs` 自动化校验，prompt 第 23 行已显式禁止所有写入命令。此组合不匹配 creator 三分类标准模板中的任何一个（纯只读要求 `bash: deny`，分析+输出要求 `edit: allow`），属于 checklists.md §Agent 权限 第 95 行的例外条款覆盖范围。

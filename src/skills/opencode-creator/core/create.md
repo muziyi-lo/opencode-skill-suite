@@ -51,9 +51,10 @@
    - 推理/审查/分析类任务 → 可选高精度模型（如 `deepseek/deepseek-v4-pro`），保质量
    - 视觉/多模态任务 → 必须指定支持图片的模型（如 `alibaba-cn/qwen3.6-plus`）
    - 格式：`providerID/modelID`（不设 provider 的话，用模型字段内的 provider）
-4. 配置权限（`permission` 白名单，最小原则）。参考 `references/agent-format.md` §权限值 和推荐模板
-5. 编写 Prompt 体 — 强制规则放顶部，描述性内容放后。参考 `references/agent-format.md` §Prompt 结构建议
-6. 写文件到 `.opencode/agents/<name>.md`（单文件结构，无需 `setup.md` / `CHANGELOG.md` / `_meta.json`）
-7. 核对 `references/checklists.md` 中 Agent 相关条目（质量和安全检查）
-8. **主动触发审查** — 完成创建后询问用户是否审查。用户同意则转入审查模式
-9. **提示重启** — agent 文件修改后**不热重载**，须告知用户重启 opencode 会话生效
+4. **权限分类决策** — 根据 agent 用途选择三分类之一（纯只读 / 分析+输出 / 全功能），参考 `references/checklists.md` §Agent 权限 的分类表。决策驱动后续模板选择：只读选只读模板，分析+输出选分析+输出模板，全功能选全功能模板。
+5. 配置权限（`permission` 白名单，最小原则）。根据前一步的分类决策选取 `references/agent-format.md` 中的对应推荐模板
+6. 编写 Prompt 体 — 强制规则放顶部，描述性内容放后。参考 `references/agent-format.md` §Prompt 结构建议。若为分析+输出 agent，必须包含写入范围限定（见 `references/agent-format.md` §约束要求）
+7. 写文件到 `.opencode/agents/<name>.md`（单文件结构，无需 `setup.md` / `CHANGELOG.md` / `_meta.json`）
+8. 核对 `references/checklists.md` 中 Agent 相关条目（质量和安全检查）
+9. **主动触发审查** — 完成创建后询问用户是否审查。用户同意则转入审查模式
+10. **提示重启** — agent 文件修改后**不热重载**，须告知用户重启 opencode 会话生效

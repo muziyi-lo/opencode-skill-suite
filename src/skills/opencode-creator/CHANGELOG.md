@@ -1,5 +1,13 @@
 # Changelog — opencode-creator
 
+## v2.7.0 (2026-06-28)
+
+- **新增**: Agent 权限三分类体系（纯只读 / 分析+输出 / 全功能）— 替代旧版"只读/全功能"二元分类，新增功能必要性检查和写入范围约束检查，解决分析型 agent 需要 `edit: allow` 却被审查 flag 的矛盾
+- **新增**: `references/agent-format.md` 新增"分析+输出 agent"权限模板 — thinker、trace-evaluation、architect 等需持久化报告的 agent 专用模板，含 prompt 级写入范围约束要求
+- **修正**: `references/agent-format.md` 只读模板废弃"委托 general 执行写操作"的 workaround — 委托全权限 general 比直接给 scoped write 更危险
+- **修正**: `references/common-traps.md` bash/task 两条陷阱区分纯只读 vs 分析+输出处理策略，标注"委托 general = 越权"
+- **修正**: `references/checklists.md` Agent 权限检查项明确审查时需区分"agent 写入自身产出物（合理）"与"修改用户项目文件（越权）"；task 委托项承认分析+输出 agent 委托子分析代理为正常功能委托
+
 ## v2.6.1 (2026-06-27)
 
 - **同步**: `references/agent-format.md` 补充 inline agent 定义、完整 frontmatter 字段（variant/hidden/steps/disable/top_p/options）、permission 合并规则（per-agent 覆盖 + 最后匹配胜出）、已知权限键 flat-only 标注、`permission: "allow"` 顶级简写

@@ -209,7 +209,7 @@ permission:
 
 ### 推荐权限模板（只读 agent）
 
-架构分析、代码审查等只读场景使用：
+纯浏览/检索/视觉等无需产出文件的场景使用：
 
 ```
 permission:
@@ -219,7 +219,7 @@ permission:
   glob: allow
   grep: allow
   webfetch: allow
-  task: allow         # 仅限 wikivault 知识库查询，需配合约束禁止委托越权
+  task: allow         # 可委托其他只读分析代理（如 explore），须约束禁止委托写操作代理
   skill: allow
   question: allow
   # 以下通常限制
@@ -230,7 +230,38 @@ permission:
   external_directory: ask
 ```
 
-> **注意**：`bash: deny` 会失去 git 操作、脚本执行等能力。如需这些能力，可用 `task(subagent_type=general)` 委托执行，但**必须在约束中显式禁止** subagent 执行写操作。详见 `common-traps.md` 中的"task 委托绕过"。
+> **约束要求**：`task: allow` 仅用于委托只读分析代理（如 explore、vision），prompt 中须禁止委托 general 等具有写权限的代理。审查时见 `checklists.md` §Agent 权限 第 96 行。
+
+### 推荐权限模板（分析+输出 agent）
+
+thinker、trace-evaluation、architect 等**主要分析但需持久化报告**的场景使用。
+与全功能模板的关键区别：`edit: allow` 仅用于写自身产出物，prompt 中必须限定写入范围。
+
+```
+permission:
+  read: allow
+  edit: allow          # 仅用于写入分析报告到 learnings/notepads/，prompt 中限定范围
+  bash: allow          # 用于运行只读统计/验证脚本，prompt 中禁止写文件类命令
+  glob: allow
+  grep: allow
+  webfetch: allow
+  task: allow          # 可委托子分析代理，prompt 中禁止委托去修改用户代码
+  skill: allow
+  question: allow
+  # 以下通常限制
+  websearch: deny
+  todowrite: deny
+  lsp: allow
+  doom_loop: ask
+  external_directory: ask
+```
+
+> **约束要求**：使用此模板的 agent prompt 必须包含写入范围限定：
+> - "仅将报告写入 `.opencode/learnings/notepads/<topic>/`，不修改 `src/`、`Repositories/`、用户项目代码"
+> - "bash 仅用于运行只读脚本（如统计、校验），禁止 Set-Content/Out-File/Remove-Item"
+> - "task 仅委托只读分析代理，禁止委托 general 等具有写权限的代理修改文件"
+>
+> 创建和审查依据见 `checklists.md` §Agent 权限 第 93-94 行。
 
 ## 旧版 tools 格式
 
