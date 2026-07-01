@@ -18,3 +18,8 @@
 | **误以为 skill() 在 system prompt 中注入全量内容** | session-start 优化时声称节省 91KB 技能加载，但 system prompt 仅含 name+description 索引，91KB 从未进入上下文 | 查阅 `packages/core/src/tool/skill.ts` 和 `packages/opencode/src/session/system.ts` 确认注入范围，不假设加载机制 |
 | **session-start 中批量 skill() 加载是反优化** | 在 session-start 步骤 3 加「调用 skill() 加载所有技能」指令，导致 5 个全量 SKILL.md（~30KB）进上下文，抵消了 session-brief 的节省 | 启动时只读元数据目录，技能按需加载——AI 需要时自会调用 skill() |
 | **不参照文档直接写代码** | 接到代码生成任务后不先读相关文档/约定，直接按默认风格写，违反「文档参照」原则 | 任务要求写代码时，先 grep/glob 寻找相关参考文件，读完再写 |
+| **Designer 重复建议** | Designer 多次建议相同修改方向，前次已回滚但未记录 | 回滚时必须写入 skill-bank.json evolution history（`rolledBack: true`），Designer 下次生成时注入到 prompt 防止重复 |
+| **Designer 冷启动 empty** | Buffer 为空时 Designer 无法触发 | 首次运行 `--bootstrap` 种子化存量 learnings；连续 3 个 broken session 触发逃生舱 |
+| **changeset apply 后语法错误** | declarative 文件修改后 JSON 无法解析或 MD 损坏 | Level 1 即时验证检查 JSON.parse 和文件完整性，失败自动回滚 |
+| **LLM 聚类不稳定** | 纯 LLM 聚类可能输出非 JSON、幻觉分组 | 两级策略：一级确定性前缀分组 + 二级 LLM 仅 >3 条目时触发，异常回退到一级结果 |
+| **code-proposal 误自动应用** | 把 code-proposal 类型的 changeset 当成 declarative 类型自动 apply | `--apply` 前检查 type 字段，code-proposal/new-skill 不允许自动 apply |

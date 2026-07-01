@@ -1,0 +1,138 @@
+{
+  "version": "1.0.0",
+  "skills": [
+    {
+      "id": "record",
+      "version": "1.0.0",
+      "description": "捕获并去重存储新知识到 LEARNINGS.md",
+      "type": "procedural",
+      "trigger": "用户纠正/出错/新知识/更优做法 + plugin 自动触发",
+      "source": {
+        "script": "learnings.mjs",
+        "function": "add"
+      },
+      "parameters": {
+        "required": ["title", "patternKey", "scope", "summary"],
+        "optional": ["details", "suggestedAction", "priority", "status", "handled", "source", "relatedFiles"]
+      },
+      "pipeline": "assessAdmissibility → Pattern-Key dedup → format → write → updateSessionState → post-add coverage scan",
+      "evolution": [
+        {
+          "version": "1.0.0",
+          "date": "2026-07-01",
+          "change": "Initial formalization from learnings.mjs add()",
+          "designerVersion": null,
+          "rolledBack": false
+        }
+      ]
+    },
+    {
+      "id": "recall",
+      "version": "1.0.0",
+      "description": "按任务描述语义检索相关经验",
+      "type": "procedural",
+      "trigger": "处理项目配置/构建/部署/工具链/踩坑经验前 + plugin Esc 打断提醒",
+      "source": {
+        "script": "learnings.mjs",
+        "function": "recall"
+      },
+      "parameters": {
+        "required": ["task"],
+        "optional": ["limit", "brief"]
+      },
+      "pipeline": "CJK bigram + English word extraction → 4-tier scoring (prefix/key/title/summary) → sort by score → optional --brief",
+      "evolution": [
+        {
+          "version": "1.0.0",
+          "date": "2026-07-01",
+          "change": "Initial formalization from learnings.mjs recallByTask()",
+          "designerVersion": null,
+          "rolledBack": false
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "version": "1.0.0",
+      "description": "审计知识库健康状态：Scope 缺失/ID 重复/晋升候选/自动化预防/限额",
+      "type": "procedural",
+      "trigger": "session-end 自动执行",
+      "source": {
+        "script": "maintain-learnings.mjs",
+        "function": "main"
+      },
+      "parameters": {},
+      "pipeline": "Scope check → ID duplicate check → Promotion check → Automation check → Quota check → Skill-bank consistency check",
+      "evolution": [
+        {
+          "version": "1.0.0",
+          "date": "2026-07-01",
+          "change": "Initial formalization from maintain-learnings.mjs main()",
+          "designerVersion": null,
+          "rolledBack": false
+        }
+      ]
+    },
+    {
+      "id": "archive",
+      "version": "1.0.0",
+      "description": "将 fixed/verified + >30天 或 handled=covered/embedded/no-action 条目归档到 ARCHIVED_LEARNINGS.md",
+      "type": "procedural",
+      "trigger": "session-end 审计后 + 手动触发",
+      "source": {
+        "script": "learnings.mjs",
+        "function": "archive"
+      },
+      "parameters": {
+        "optional": ["id", "byHandled", "select", "commit", "dryRun", "all", "yes"]
+      },
+      "pipeline": "Select candidates by handled/status → confirm → move to ARCHIVED → clean LEARNINGS.md → clean session-state",
+      "evolution": [
+        {
+          "version": "1.0.0",
+          "date": "2026-07-01",
+          "change": "Initial formalization from learnings.mjs archive subcommand",
+          "designerVersion": null,
+          "rolledBack": false
+        }
+      ]
+    },
+    {
+      "id": "promote",
+      "version": "1.0.0",
+      "description": "将高 recurrence/priority 条目建议嵌入目标文档（AGENTS.md / SKILL.md / common-traps.md）",
+      "type": "procedural",
+      "trigger": "session-end 审计后 + add 后 post-scan",
+      "source": {
+        "script": "learnings.mjs",
+        "function": "checkPromotions"
+      },
+      "parameters": {},
+      "pipeline": "Filter pending + (recurrence≥2 || priority=high) → determineRoute → coverage scan → suggest targets",
+      "evolution": [
+        {
+          "version": "1.0.0",
+          "date": "2026-07-01",
+          "change": "Initial formalization from learnings.mjs checkPromotions()",
+          "designerVersion": null,
+          "rolledBack": false
+        }
+      ]
+    }
+  ],
+  "triggerRules": [
+    {
+      "id": "interrupt-detect",
+      "type": "plugin",
+      "source": "self-improve-reminder.ts",
+      "description": "Esc 打断 + bash 连续失败时注入 recall 提醒，三级置信度分级"
+    },
+    {
+      "id": "session-context",
+      "type": "command",
+      "source": "session-brief.mjs",
+      "description": "启动时输出活跃 learnings + skill/agent/command 快照"
+    }
+  ],
+  "consistencyNote": "脚本 (.mjs/.ts) 是权威源（Source of Truth），本文件是元描述。不一致时以脚本为准，本文件标记 stale: true。"
+}

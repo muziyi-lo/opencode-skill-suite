@@ -1,8 +1,8 @@
 ---
 name: opencode-self-improve
 slug: opencode-self-improve
-version: 3.7.6
-description: "知识管理技能，session 命令驱动，内建去重/分类/电路熔断/记忆层级，含主动召回"
+version: 3.8.2
+description: "知识管理技能，session 命令驱动，含 Designer 进化管道，内建去重/分类/电路熔断/记忆层级/主动召回"
 ---
 
 ## 角色说明
@@ -86,9 +86,40 @@ node .opencode/skills/opencode-self-improve/scripts/learnings.mjs recall --task 
 
 常见陷阱表已外移到 `references/common-traps.md`，收到本 SKILL.md 时按需加载。
 
+## 技能进化
+
+记忆系统通过 Designer 管道实现闭环进化。当 hard-case buffer 积累足够数据时（10 条未解决硬例 / 5 个 session / 连续 3 个无产出 session），自动或手动触发进化流程：
+
+```bash
+# 当前状态报告
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --report
+
+# 收集硬例 + 生成聚类分析
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --collect
+
+# 审查 changeset
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --review
+
+# 审批 / 批量审批 / 应用 / 拒绝
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --approve <id>
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --approve-all medium
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --apply <id>
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --reject <id> <理由>
+
+# 紧急回滚
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --rollback <id>
+
+# 验证已应用的 changeset
+node .opencode/skills/opencode-self-improve/scripts/designer.mjs --verify
+```
+
+**约束**：Designer 只自动修改 declarative 文件（.json / .md），imperative 代码（.mjs / .ts）走 `code-proposal` 仅提案不写入。
+
+**技能索引**：`references/skill-bank.json` 定义了 5 个核心技能（record/recall/audit/archive/promote）的形式化描述和进化历史。
+
 ## 配套
 
-- **命令**: `commands/session-start.md`·`session-learn.md`·`session-end.md`
+- **命令**: `commands/session-start.md`·`session-learn.md`·`session-end.md`·`session-design.md`
 - **插件**: `plugins/self-improve-reminder.ts`（Esc 打断 + bash 失败时自动注入提醒 + recall 建议，详见 `references/self-improve-reminder-design.md`）
 - **Agent**: `agents/session-diagnose.md`（`task(subagent_type=session-diagnose)`）
 - **反馈**: [opencode-skill-suite](https://cnb.cool/lbaiyu/opencode-skill-suite) Issue / PR

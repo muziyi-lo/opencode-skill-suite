@@ -57,6 +57,56 @@ function checkAutomation(entries) {
   return entries.filter(e => e.recurrence >= 3);
 }
 
+function checkSkillBank() {
+  const SB = path.join(__dirname, '../references/skill-bank.json');
+  const result = { ok: true, warnings: [], errors: [] };
+
+  if (!fs.existsSync(SB)) {
+    result.ok = false;
+    result.errors.push('skill-bank.json 不存在');
+    return result;
+  }
+
+  let sb;
+  try { sb = JSON.parse(fs.readFileSync(SB, 'utf-8')); }
+  catch (e) {
+    result.ok = false;
+    result.errors.push(`skill-bank.json 解析失败: ${e.message}`);
+    return result;
+  }
+
+  if (!sb.skills || !Array.isArray(sb.skills) || !sb.skills.length) {
+    result.ok = false;
+    result.errors.push('skill-bank.json 无有效 skills 数组');
+    return result;
+  }
+
+  for (const skill of sb.skills) {
+    const srcScript = skill.source?.script;
+    if (srcScript) {
+      const scriptPath = path.join(__dirname, srcScript);
+      if (!fs.existsSync(scriptPath)) {
+        result.ok = false;
+        result.errors.push(`[${skill.id}] source.script "${srcScript}" 不存在`);
+      }
+    }
+
+    if (skill.stale) {
+      result.warnings.push(`[${skill.id}] 标记为 stale（脚本与声明不一致）`);
+    }
+
+    if (!skill.parameters) {
+      result.warnings.push(`[${skill.id}] 缺少 parameters 定义`);
+    }
+  }
+
+  if (result.warnings.length && !result.errors.length) {
+    result.ok = true; // WARN 不阻断
+  }
+
+  return result;
+}
+
 function checkQuota(entries) {
   const ps = entries.filter(e => e.scope === 'project-specific');
   const psOverLimit = ps.length > 25;
@@ -187,6 +237,22 @@ function main() {
     report.push(``);
   }
 
+  // ── Check: Skill Bank ──
+  const skillBank = checkSkillBank();
+  report.push(`### 🔧 Skill Bank 一致性`);
+  report.push(`状态: ${skillBank.ok ? (skillBank.warnings.length ? '⚠️ WARN' : '✅ 通过') : '❌ ERROR'}`);
+  if (skillBank.errors.length) {
+    report.push(`| 严重度 | 内容 |`);
+    report.push(`|--------|------|`);
+    for (const e of skillBank.errors) report.push(`| ERROR | ${e} |`);
+  }
+  if (skillBank.warnings.length) {
+    report.push(`| 严重度 | 内容 |`);
+    report.push(`|--------|------|`);
+    for (const w of skillBank.warnings) report.push(`| WARN | ${w} |`);
+  }
+  report.push(``);
+
   // ── Summary ──
   const issues = [];
   if (!scopeResult.ok) issues.push(`${scopeResult.items.length} 条缺 Scope`);
@@ -195,6 +261,8 @@ function main() {
   if (auto.length) issues.push(`${auto.length} 条需自动化预防`);
   if (quota.overLimit) issues.push(`超限额 ${quota.count - 25} 条`);
   if (quota.staleCount > 0) issues.push(`${quota.staleCount} 条 fixed 超期`);
+  if (!skillBank.ok) issues.push('Skill Bank ERROR（Designer 暂停）');
+  if (skillBank.warnings.length) issues.push(`Skill Bank WARN (${skillBank.warnings.length})`);
   report.push(issues.length ? `**待处理**: ${issues.join('、')}` : '**状态**: 全部正常 ✅');
 
   return report.join('\n');

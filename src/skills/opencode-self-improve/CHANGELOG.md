@@ -1,5 +1,39 @@
 # Changelog — opencode-self-improve
 
+## v3.8.2 (2026-07-01)
+
+- **增强**: `designer.mjs --collect` 新增 `--limit` 参数，突破硬编码 20 条上限
+- **运行**: Designer 首次完整运行 — 82 条 hardCaseBuffer 全量消化（46 聚类分析），Buffer 清零
+
+## v3.8.1 (2026-07-01)
+
+深度审查修复（skill-review agent），11 项 HIGH+CRITICAL 全部修复：
+
+- **CRITICAL**: SKILL.md frontmatter 版本 3.7.6→3.8.0（installer 升级判断修复）
+- **CRITICAL**: `designer.mjs --propose` help 文本 stdin→文件路径
+- **HIGH**: `listChangesets()` JSON 损坏逐文件 try-catch 防全量崩溃
+- **HIGH**: `acquireLock()` spin-wait→sleepSync（Atomics/Bun 双兼容）
+- **HIGH**: `applyOne()` oldContent 多匹配检查 + 唯一性验证
+- **HIGH**: `learnings.mjs delete` 搜索 ARCHIVED_LEARNINGS.md 提示用户
+- **HIGH**: 新增 `.opencode/commands/session-design.md` 部署副本
+- **HIGH**: 同步 `session-learn.md` 部署副本
+- **HIGH**: SKILL.md description 含 Designer + 配套节补全 session-design
+- **HIGH**: `quickref.md` 新增 `/session-design` 条目
+
+## v3.8.0 (2026-07-01)
+
+- **重大新增**: Designer 进化管道 — `scripts/designer.mjs`（693 行），支持 hard-case 收集 / 两级聚类 / changeset 管理 / 审批 / 三级验证 / per-change rollback
+- **新增**: `references/skill-bank.json` — 5 个核心技能（record/recall/audit/archive/promote）的形式化定义与 evolution 历史
+- **新增**: `commands/session-design.md` — `/session-design` 斜杠命令，7 步完整 Designer 工作流
+- **扩展**: `session-state.json` 新增 `hardCaseBuffer` / `skillMetrics` / `designerRuns` / `bootstrapped` / `consecutiveBrokenSessions`
+- **增强**: `SKILL.md` 新增「技能进化」节，含完整命令参考和约束说明
+- **增强**: `self-improve-reminder.ts` — Esc 打断三级置信度分级（0.3/0.6/0.9）、工具调用追踪、hard-case 临时文件写入
+- **增强**: `learnings.mjs` — 新增 `designer` 子命令入口（委托到 designer.mjs）
+- **增强**: `learnings.mjs report` — 输出 skill-bank.json 版本信息
+- **增强**: `maintain-learnings.mjs` — 新增 skill-bank 一致性校验（WARN 不阻断 / ERROR 阻断）
+- **增强**: `references/common-traps.md` — 新增 6 条 Designer 相关陷阱
+- **约束**: Designer 只自动修改 declarative 文件（.json/.md），imperative 代码走 code-proposal 仅提案
+
 ## v3.7.6 (2026-06-27)
 
 - **清理**: `session-state.json` 移除 `checkpoint` 和 `unfinishedTasks` 字段——设计冗余，与 `pendingDecisions` 重叠，三年从未被实际使用

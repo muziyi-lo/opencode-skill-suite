@@ -563,9 +563,10 @@ async function main() {
   node ... delete --id <LRN-ID>            ← 按 ID 删除
   node ... delete --key <Pattern-Key>      ← 按 Pattern-Key 删除
   node ... delete --help                   ← 查看用法
-  node ... archive --id <LRN-ID>           ← 按 ID 归档
-  node ... archive --by-handled <status> [--yes]  ← 按 handled 状态归档（如 covered）
-  node ... report                          ← 晋升 + 归档报告
+   node ... archive --id <LRN-ID>           ← 按 ID 归档
+   node ... archive --by-handled <status> [--yes]  ← 按 handled 状态归档（如 covered）
+   node ... report                          ← 晋升 + 归档报告
+   node ... designer --help                  ← Designer 进化管道
 
 JSON 字段（每个条目）:
   title            (必填) 条目标题
@@ -608,7 +609,19 @@ Windows 注意:
     }
     const promoResult = checkPromotions(content);
     const archive = checkArchive(content);
+
+    // Skill bank version info
+    const sbPath = path.join(__dirname, '../references/skill-bank.json');
+    let sbVersion = 'N/A';
+    if (fs.existsSync(sbPath)) {
+      try {
+        const sb = JSON.parse(fs.readFileSync(sbPath, 'utf-8'));
+        sbVersion = sb.version || 'N/A';
+      } catch { /* ignore */ }
+    }
+
     console.log(formatHumanOutput({ promotions: promoResult.promotions, coveredCount: promoResult.coveredCount, archive, handledStats }));
+    console.log(`🔧 Skill Bank: v${sbVersion}`);
     return;
   }
 
@@ -657,7 +670,20 @@ Windows 注意:
     let content = readLearnings();
     const entries = parseAllEntries(content);
     const target = id ? entries.find(e => e.id === id) : entries.find(e => e.patternKey === key);
-    if (!target) { console.error(`未找到${id ? ' ID: ' + id : ' Pattern-Key: ' + key}`); process.exit(1); }
+    if (!target) {
+      // 搜索 ARCHIVED_LEARNINGS.md 提示用户
+      if (fs.existsSync(ARCHIVED)) {
+        const archivedContent = fs.readFileSync(ARCHIVED, 'utf-8');
+        const archivedEntries = parseAllEntries(archivedContent);
+        const inArchive = id ? archivedEntries.find(e => e.id === id) : archivedEntries.find(e => e.patternKey === key);
+        if (inArchive) {
+          console.error(`条目已归档在 ARCHIVED_LEARNINGS.md，请使用 archive --restore 或手动删除。`);
+          process.exit(1);
+        }
+      }
+      console.error(`未找到${id ? ' ID: ' + id : ' Pattern-Key: ' + key}`);
+      process.exit(1);
+    }
     content = content.slice(0, target.start) + content.slice(target.end);
     content = content.replace(/\n{3,}/g, '\n\n');
     fs.writeFileSync(LEARNINGS, content.replace(/\n/g, '\r\n'));
@@ -871,6 +897,21 @@ Windows 注意:
       console.log(`📦 已归档：${target.title}`);
     }
     return;
+  }
+
+  if (subcommand === 'designer') {
+    const { spawnSync } = await import('child_process');
+    const designerPath = path.join(__dirname, 'designer.mjs');
+    const designerArgs = process.argv.slice(3);
+    const result = spawnSync('node', [designerPath, ...designerArgs], {
+      stdio: 'inherit',
+      cwd: ROOT,
+    });
+    if (result.error) {
+      console.error('Designer 执行失败:', result.error.message);
+      process.exit(1);
+    }
+    process.exit(result.status || 0);
   }
 
   if (subcommand !== 'add') {
