@@ -4,7 +4,7 @@
 
 ## 理念
 
-技能不是写完就完的。它们经历完整的生命周期，且使用中产生的经验需要被记住。
+技能不是写完就完的，它们经历完整的生命周期，且使用中产生的经验需要被记住，顺手的技能都是慢慢成长出来的。
 
 ### 技能生命周期管理
 
@@ -23,12 +23,13 @@
 `opencode-self-improve` 确保 AI 不重复踩坑：
 
 - **LEARNINGS.md** — 结构化经验记录，Pattern-Key 去重、优先级标注、Scope 分类
-- **session-state.json** — 检查点恢复 + 待定决策 + task 调用追踪
-- **session-brief.mjs** — 启动时一次性加载结构化简报，替代逐文件读取
-- **learnings.mjs** — CLI：recall / add / archive / report
-- **归档机制** — fixed + 30 天后自动移入 ARCHIVED_LEARNINGS.md
+- **skill-bank.json** — 5 个核心技能（record/recall/audit/archive/promote）的形式化定义与进化历史
+- **session-state.json** — 活跃知识追踪 + 任务调用记录 + hardCaseBuffer（硬例积累）
+- **Designer 进化管道** — `designer.mjs`：硬例收集 → 两级聚类 → changeset 审批/应用 → 三级验证 → 紧急回滚
+- **learnings.mjs** — CLI：recall / add / archive / report / designer
+- **归档机制** — handled=covered 条目自动移入 ARCHIVED_LEARNINGS.md
 
-流程：`session-start` 加载简报 + 召回记忆 → 对话中主动记录 → `session-end` 补记校验 + 保存状态。
+流程：`session-start`（唤醒记忆）→ 对话中主动记录 → `session-design`（消化硬例，进化技能）→ `session-end`（补记+审计+归档）。
 
 ### 确认复述
 
@@ -66,4 +67,5 @@
 | `init` | 独立 | 创建或更新 AGENTS.md，含调查步骤、提取规则、写作规则 |
 | `session-start` | self-improve | 初始化工作区，恢复 checkpoint |
 | `session-learn` | self-improve | 记录 learning 到 LEARNINGS.md |
+| `session-design` | self-improve | Designer 进化管道——收集硬例、聚类分析、生成改进建议 |
 | `session-end` | self-improve | 结束会话，补记 learnings，保存状态 |
