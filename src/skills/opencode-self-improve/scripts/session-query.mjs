@@ -45,7 +45,10 @@ function query(sql, db, params = {}) {
         encoding: 'utf-8', timeout: 15000, windowsHide: true,
       });
       return JSON.parse(out);
-    } catch { return []; }
+    } catch (e) {
+      console.error('Fallback query failed (JSON parse error):', e.message);
+      return [];
+    }
   } finally {
     try { fs.unlinkSync(tmpSql); } catch {}
   }

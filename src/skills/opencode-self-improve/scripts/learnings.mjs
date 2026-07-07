@@ -714,7 +714,7 @@ Windows 注意:
 
     // Read skill docs for keyword extraction
     const skillContent = [];
-    const skillFiles = ['SKILL.md', 'references/common-traps.md', 'references/checklists.md', 'references/templates.md'];
+    const skillFiles = ['SKILL.md', 'references/common-traps.md', 'references/templates.md'];
     for (const f of skillFiles) {
       const fp = path.join(skillDir, f);
       if (fs.existsSync(fp)) skillContent.push(fs.readFileSync(fp, 'utf-8').replace(/\r\n/g, '\n'));

@@ -400,6 +400,23 @@ function applyOne(id) {
     process.exit(1);
   }
 
+  // Path whitelist: only allow writes to approved locations
+  const ALLOWED_PREFIXES = [
+    '.opencode/skills/',
+    '.opencode/commands/',
+    '.opencode/agents/',
+    '.opencode/learnings/',
+    'AGENTS.md',
+    '.opencode/opencode.json',
+    '.opencode/opencode.jsonc',
+  ];
+  const normalizedTarget = cs.targetFile.replace(/\\/g, '/');
+  const allowed = ALLOWED_PREFIXES.some(p => normalizedTarget === p || normalizedTarget.startsWith(p));
+  if (!allowed) {
+    console.error(`Target file not in whitelist: ${cs.targetFile}\n允许的前缀: ${ALLOWED_PREFIXES.join(', ')}`);
+    process.exit(1);
+  }
+
   const targetPath = path.resolve(ROOT, cs.targetFile);
   if (!fs.existsSync(targetPath)) {
     console.error(`Target file not found: ${targetPath}`);

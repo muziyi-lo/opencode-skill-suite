@@ -71,11 +71,40 @@ function readSessionState(): any {
   return null
 }
 
+function getLockPath() {
+  return path.join(getRoot(), '.opencode/.tmp/session-state.lock')
+}
+
+function acquireLock() {
+  const maxRetries = 5
+  for (let i = 0; i < maxRetries; i++) {
+    if (!fs.existsSync(getLockPath())) {
+      fs.writeFileSync(getLockPath(), String(Date.now()))
+      return
+    }
+    const mtime = fs.statSync(getLockPath()).mtimeMs
+    if (Date.now() - mtime > 30_000) {
+      fs.writeFileSync(getLockPath(), String(Date.now()))
+      return
+    }
+    if (i < maxRetries - 1) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200)
+    }
+  }
+  // Proceed anyway after retries (best-effort)
+}
+
+function releaseLock() {
+  try { if (fs.existsSync(getLockPath())) fs.unlinkSync(getLockPath()) } catch { /* ignore */ }
+}
+
 function writeSessionState(state: any) {
   try {
+    acquireLock()
     const p = getSessionStatePath()
     fs.writeFileSync(p, JSON.stringify(state, null, 2) + '\n')
   } catch { /* ignore */ }
+  finally { releaseLock() }
 }
 
 export const SelfImproveReminder: Plugin = async () => {
@@ -98,7 +127,7 @@ export const SelfImproveReminder: Plugin = async () => {
 
       // Show interrupt reminder on next tool output
       if (abortedDetected && Date.now() - lastReminderAt >= MIN_INTERVAL_MS) {
-        out.output = text + "\n\n" + INTERRUPT_REMINDER
+        out.output = text + "\n\n" + INTERRUPT_REMINDER + "\n<!-- inserted by self-improve-reminder -->"
 
         // Determine interrupt confidence
         const interruptConfidence = getInterruptConfidence()
@@ -139,8 +168,8 @@ export const SelfImproveReminder: Plugin = async () => {
       lastReminderAt = now
 
       const suffix = consecutiveFailures >= RECALL_THRESHOLD
-        ? ERROR_REMINDER + "\n\n" + RECALL_REMINDER
-        : ERROR_REMINDER
+        ? ERROR_REMINDER + "\n\n" + RECALL_REMINDER + "\n<!-- inserted by self-improve-reminder -->"
+        : ERROR_REMINDER + "\n<!-- inserted by self-improve-reminder -->"
       out.output = text + "\n\n" + suffix
 
       // Track bash failures as potential hard cases

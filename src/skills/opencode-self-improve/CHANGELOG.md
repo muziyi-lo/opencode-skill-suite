@@ -1,5 +1,17 @@
 # Changelog — opencode-self-improve
 
+## v3.8.3 (2026-07-07)
+
+审查修复（skill-review agent），7 项全部修复：
+
+- **HIGH**: `designer.mjs --apply` 新增路径白名单，阻止越界写入（仅允许 `.opencode/skills/` `.opencode/commands/` `.opencode/agents/` `.opencode/learnings/` `AGENTS.md` `.opencode/opencode.json` `.opencode/opencode.jsonc`）
+- **HIGH**: 同步 `session-end.md` 部署副本（补全 pendingDecisions 判定规则、activeLearnings 合并逻辑）
+- **MEDIUM**: `learnings.mjs scan` 移除不存在的 `references/checklists.md` 硬编码引用
+- **MEDIUM**: `self-improve-reminder.ts` 注入文本追加 `<!-- inserted by self-improve-reminder -->` 审计标记
+- **MEDIUM**: `self-improve-reminder.ts` writeSessionState 增加文件锁（与 designer.mjs 共用 session-state.lock）
+- **MEDIUM**: SKILL.md description 精简至 46 字（≤50 字规范）
+- **LOW**: `session-query.mjs` 回退模式 JSON parse 失败时输出错误日志
+
 ## v3.8.2 (2026-07-01)
 
 - **增强**: `designer.mjs --collect` 新增 `--limit` 参数，突破硬编码 20 条上限
